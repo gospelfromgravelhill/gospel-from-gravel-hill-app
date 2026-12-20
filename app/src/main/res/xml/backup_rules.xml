@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Back up settings and favourites only, never downloaded files. -->
+<full-backup-content>
+    <exclude domain="file" path="offline/" />
+    <exclude domain="file" path="catalog.json" />
+</full-backup-content>

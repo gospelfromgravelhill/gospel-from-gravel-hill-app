@@ -1,0 +1,25 @@
+# Build output
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+dist/
+
+# Signing - never commit these
+*.jks
+*.keystore
+keystore.properties
+
+# Website copy used during builds
+site/
+
+# Editors and systems
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/

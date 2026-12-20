@@ -1,0 +1,156 @@
+# Builds the Android app on every push to main (or when run by hand from the Actions tab).
+#  - The APK goes to a public GitHub release named v<version>.
+#  - The Google Play app bundle (.aab) goes to a private draft release named play-v<version>.
+# The version comes from appVersion in app/build.gradle.kts.
+# Built and maintained by From Gravel Hill Enterprises - https://fromgravelhill.ca/
+
+name: Build app
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'play-store/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-app
+  cancel-in-progress: false
+
+env:
+  # The website whose content the app shows.
+  SITE_REPO: gospelfromgravelhill/gospelfromgravelhill.github.io
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the app files
+        uses: actions/checkout@v4
+
+      - name: Get the website files
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SITE_REPO }}
+          path: site
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build the content list built into the app
+        run: python3 tools/build_catalog.py site app/src/main/assets/catalog.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE_BASE64" ] && missing="$missing KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && missing="$missing KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first (Settings > Secrets and variables > Actions):$missing"
+            exit 1
+          fi
+
+      - name: Prepare the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Work out the version and names
+        id: names
+        run: |
+          VERSION=$(sed -nE 's/^val appVersion = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          if [ -z "$VERSION" ]; then echo "::error::appVersion not found in app/build.gradle.kts"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "repo=https://github.com/$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT"
+
+      - name: Build the APK and the Play app bundle
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease -PrepoUrl="${{ steps.names.outputs.repo }}"
+
+      - name: Name the files
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/GospelFromGravelHill-${{ steps.names.outputs.version }}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/GospelFromGravelHill-${{ steps.names.outputs.version }}.aab"
+
+      - name: Show which key signed the app
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "### Signing key" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          "$APKSIGNER" verify --print-certs dist/*.apk | grep -E "SHA-256|DN:" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "The SHA-256 line should be the same in every build. If it changes, phones can't update over the old app." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write the release notes
+        run: |
+          VERSION="${{ steps.names.outputs.version }}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## " v "([^0-9.]|$)" { show = 1; next }
+            /^## / && show { exit }
+            show { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "Version $VERSION" > notes.md; fi
+          cat notes.md
+
+      - name: Publish the APK (public release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.names.outputs.version }}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+          else
+            gh release create "$TAG" dist/*.apk --target "$GITHUB_SHA" \
+              --title "The Gospel from Gravel Hill ${{ steps.names.outputs.version }}" --notes-file notes.md
+          fi
+
+      - name: Keep the Play app bundle (private draft release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="play-v${{ steps.names.outputs.version }}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.aab --clobber
+          else
+            gh release create "$TAG" dist/*.aab --draft --target "$GITHUB_SHA" \
+              --title "Play bundle ${{ steps.names.outputs.version }}" \
+              --notes "App bundle for Google Play. This draft is only visible to people with write access to the repository."
+          fi
+
+      - name: Remove the signing key from the runner
+        if: always()
+        run: rm -f release.jks keystore.properties
