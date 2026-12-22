@@ -27,4 +27,4 @@ Content: [The Gospel from Gravel Hill](https://gospel.fromgravelhill.ca/), carry
 
 Built and maintained by **[From Gravel Hill Enterprises](https://fromgravelhill.ca/)**.
 
-App code: MIT License (see [LICENSE](LICENSE)).
+App code: MIT License (see [LICENSE](LICENSE)). Fonts: Literata and Barlow Semi Condensed, SIL Open Font License 1.1 (see [FONTS-LICENSE.txt](FONTS-LICENSE.txt)).

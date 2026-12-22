@@ -13,12 +13,12 @@ plugins {
 // App version. Raise the last number by 1 for every new release.
 // The version code is worked out from it (0.0.1 -> 1, 0.1.0 -> 100, 1.2.3 -> 10203).
 // ---------------------------------------------------------------
-val appVersion = "0.0.2"
+val appVersion = "0.0.3"
 
 val versionParts = appVersion.split(".").map { it.toInt() }
 val appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
-// Where the app checks for new content (made by the website's own build, see website-changes/),
+// Where the app checks for new content (made by the website's own build with tools/build_catalog.py),
 // and the app's GitHub page (filled in by the GitHub workflow from the repository name).
 val catalogUrl: String = (findProperty("catalogUrl") as String?) ?: "https://gospel.fromgravelhill.ca/app/catalog.json"
 val repoUrl: String = (findProperty("repoUrl") as String?) ?: ""
