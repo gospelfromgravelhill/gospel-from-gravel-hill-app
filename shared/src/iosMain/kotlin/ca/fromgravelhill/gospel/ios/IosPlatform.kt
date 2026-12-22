@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import platform.Foundation.NSTimeZone
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.localTimeZone
+import platform.Foundation.secondsFromGMT
 
 /** The iPhone side of the shared app. Most of the work is done in Swift through [IosBridge]. */
 class IosPlatform(private val bridge: IosBridge) : Platform {

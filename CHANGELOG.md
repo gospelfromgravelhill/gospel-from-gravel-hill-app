@@ -1,5 +1,9 @@
 # Changes
 
+## iPhone 0.0.4
+
+- Fixed two build errors that stopped the iPhone 0.0.3 build on GitHub. No change to how the app looks or works.
+
 ## iPhone 0.0.3
 
 - The tract of the day changes at midnight on the phone's own clock (it was changing at 8 pm in Atlantic time).

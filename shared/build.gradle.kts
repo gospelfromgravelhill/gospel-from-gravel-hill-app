@@ -80,7 +80,8 @@ kotlin {
                 api(libs.okio)
                 implementation(libs.kotlinx.serialization.json)
                 api(libs.kotlinx.coroutines.core)
-                implementation(libs.datastore.preferences.core)
+                // The Android app calls Prefs directly, so it needs to see this library too.
+                api(libs.datastore.preferences.core)
             }
         }
         commonTest.dependencies {
