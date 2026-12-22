@@ -1,4 +1,4 @@
-# The Gospel from Gravel Hill — Android app
+# The Gospel from Gravel Hill — Android and iPhone app
 
 > “…the glorious gospel of the blessed God…” — 1 Timothy 1:11
 
@@ -19,7 +19,15 @@ The app version of [The Gospel from Gravel Hill](https://gospel.fromgravelhill.c
 
 ## Download
 
-Get the latest APK from the [Releases](../../releases/latest) page.
+Get the latest Android APK from the [Releases](../../releases/latest) page.
+
+The iPhone version is being built on the `iphone` branch. See [IPHONE.md](IPHONE.md).
+
+## How the code is laid out
+
+- `shared/` — the screens, content list, settings, saved files, alerts and play queue, used by both apps (Kotlin and Compose Multiplatform).
+- `app/` — the Android app: background player (Media3), downloads and alerts (WorkManager), PDF pages and sharing.
+- `iosApp/` — the iPhone app: background player (AVPlayer), PDF pages (PDFKit), sharing, alerts and background refresh, in Swift.
 
 ## Credits
 

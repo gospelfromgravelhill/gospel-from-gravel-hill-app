@@ -14,14 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.fromgravelhill.gospel.data.Settings
 import ca.fromgravelhill.gospel.data.ThemeMode
-import ca.fromgravelhill.gospel.ui.AppRoot
-import ca.fromgravelhill.gospel.ui.theme.GospelTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-
-/** Lets the Home screen ask for light status bar icons while its photo is behind them. */
-object SystemBars {
-    val lightIcons = MutableStateFlow(false)
-}
 
 class MainActivity : ComponentActivity() {
 
@@ -31,7 +24,7 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val app = gospelApp
+        val app = services
         splash.setKeepOnScreenCondition { app.catalog.catalog.value == null }
         app.player.connect()
         handle(intent)
@@ -55,9 +48,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose { }
             }
-            GospelTheme(mode = settings.theme, dynamicColor = settings.dynamicColor) {
-                AppRoot(openPlayerRequest = openPlayer)
-            }
+            GospelContent(app = app, openPlayerRequest = openPlayer)
         }
     }
 

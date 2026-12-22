@@ -1,10 +1,29 @@
 # Changes
 
+## iPhone 0.0.3
+
+- The tract of the day changes at midnight on the phone's own clock (it was changing at 8 pm in Atlantic time).
+- The built-in content list now comes from the website's own builder, so it always matches the website.
+
+## iPhone 0.0.2
+
+- New Home screen with its own look: a navy header lit like a lantern, search and the four sections at the top, a tract of the day, and shelves of new tracts, the latest messages, new articles and books.
+- From Gravel Hill brand colours and fonts (Literata for headings and scripture, Barlow Semi Condensed for buttons and labels) across the app, in light and dark mode.
+
 ## 0.0.3
 
 - New Home screen with its own look: a navy header lit like a lantern, search and the four sections at the top, a tract of the day, and shelves of new tracts, the latest messages, new articles and books.
 - From Gravel Hill brand colours and fonts (Literata for headings and scripture, Barlow Semi Condensed for buttons and labels) across the app, in light and dark mode.
-- The built-in content list now comes from the website's own builder, so it always matches the website.
+
+## iPhone 0.0.1
+
+- First iPhone version, built from the same screens and content as the Android app.
+- Reads tracts, articles and books inside the app, page by page, with zoom and remembered page.
+- Plays messages in the background, with the lock screen, Control Center and headphone controls, speed, sleep timer and resume.
+- Send a tract, article or book as a PDF file, or share a link, with the iPhone share sheet.
+- Save anything for offline use, keep favourites and search everything.
+- Optional new content alerts.
+- Light and dark mode.
 
 ## 0.0.2
 

@@ -11,10 +11,9 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import ca.fromgravelhill.gospel.AppServices
 import ca.fromgravelhill.gospel.data.ItemRef
-import ca.fromgravelhill.gospel.data.Offline
 import ca.fromgravelhill.gospel.data.PlayQueueItem
-import ca.fromgravelhill.gospel.data.Prefs
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,26 +26,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-data class PlayerState(
-    val hasMedia: Boolean = false,
-    val title: String = "",
-    val album: String = "",
-    val ref: String = "",
-    val url: String = "",
-    val isPlaying: Boolean = false,
-    val isBuffering: Boolean = false,
-    val positionMs: Long = 0,
-    val durationMs: Long = 0,
-    val index: Int = 0,
-    val count: Int = 0,
-    val speed: Float = 1f,
-    val sleepAtMs: Long = 0,
-    val error: String? = null,
-)
+/** The app's link to the background player (Media3). */
+class PlayerConnection(private val context: Context, private val app: AppServices) : AudioPlayer {
 
-/** The app's link to the background player. */
-class PlayerConnection(private val context: Context, private val prefs: Prefs) {
-
+    private val prefs get() = app.prefs
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -57,7 +40,7 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
     private var lastSaved = 0L
 
     private val _state = MutableStateFlow(PlayerState())
-    val state: StateFlow<PlayerState> = _state.asStateFlow()
+    override val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -80,7 +63,7 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
         }
     }
 
-    fun connect() {
+    override fun connect() {
         if (future != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val f = MediaController.Builder(context, token).buildAsync()
@@ -110,7 +93,7 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
     }
 
     /** Starts playing [items] at [startIndex], picking up where the listener left off. */
-    fun play(items: List<PlayQueueItem>, startIndex: Int = 0) {
+    override fun play(items: List<PlayQueueItem>, startIndex: Int) {
         if (items.isEmpty()) return
         queue = items
         val start = startIndex.coerceIn(0, items.lastIndex)
@@ -125,7 +108,7 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
         }
     }
 
-    fun toggle() = withController { c ->
+    override fun toggle() = withController { c ->
         if (c.isPlaying) c.pause() else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             if (c.playbackState == Player.STATE_ENDED) c.seekTo(0)
@@ -133,23 +116,23 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
         }
     }
 
-    fun seekTo(ms: Long) = withController { it.seekTo(ms) }
-    fun back10() = withController { it.seekBack() }
-    fun forward30() = withController { it.seekForward() }
-    fun next() = withController { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
-    fun previous() = withController { it.seekToPreviousMediaItem() }
-    fun jumpTo(index: Int) = withController { if (index in 0 until it.mediaItemCount) it.seekTo(index, 0) }
+    override fun seekTo(ms: Long) = withController { it.seekTo(ms) }
+    override fun back10() = withController { it.seekBack() }
+    override fun forward30() = withController { it.seekForward() }
+    override fun next() = withController { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
+    override fun previous() = withController { it.seekToPreviousMediaItem() }
+    override fun jumpTo(index: Int) = withController { if (index in 0 until it.mediaItemCount) it.seekTo(index, 0) }
 
-    fun setSpeed(speed: Float) = withController { it.playbackParameters = PlaybackParameters(speed) }
+    override fun setSpeed(speed: Float) = withController { it.playbackParameters = PlaybackParameters(speed) }
 
-    fun stop() = withController {
+    override fun stop() = withController {
         savePosition(force = true)
         it.stop()
         it.clearMediaItems()
         cancelSleep()
     }
 
-    fun sleepIn(minutes: Int) {
+    override fun sleepIn(minutes: Int) {
         sleepJob?.cancel()
         val at = System.currentTimeMillis() + minutes * 60_000L
         _state.value = _state.value.copy(sleepAtMs = at)
@@ -160,17 +143,17 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
         }
     }
 
-    fun cancelSleep() {
+    override fun cancelSleep() {
         sleepJob?.cancel()
         sleepJob = null
         _state.value = _state.value.copy(sleepAtMs = 0)
     }
 
-    fun queueItems(): List<PlayQueueItem> = queue
+    override fun queueItems(): List<PlayQueueItem> = queue
 
     private fun toMediaItem(item: PlayQueueItem): MediaItem {
-        val local = Offline.localCopy(context, item.url)
-        val uri = if (local != null) Uri.fromFile(local) else Uri.parse(item.url)
+        val local = app.offline.localCopy(item.url)
+        val uri = if (local != null) Uri.fromFile(local.toFile()) else Uri.parse(item.url)
         val extras = Bundle().apply { putString(EXTRA_REF, item.ref) }
         return MediaItem.Builder()
             .setMediaId(item.url)
@@ -217,7 +200,7 @@ class PlayerConnection(private val context: Context, private val prefs: Prefs) {
             index = index,
             count = c.mediaItemCount,
             speed = c.playbackParameters.speed,
-            error = c.playerError?.let { "This recording could not be played. Check your connection and try again." },
+            error = c.playerError?.let { PLAYER_ERROR },
         )
     }
 

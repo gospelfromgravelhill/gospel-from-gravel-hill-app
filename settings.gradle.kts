@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "GospelFromGravelHill"
 include(":app")
+include(":shared")

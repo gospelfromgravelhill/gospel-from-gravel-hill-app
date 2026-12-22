@@ -1,0 +1,14 @@
+// The Gospel from Gravel Hill - iPhone app settings.
+// Built and maintained by From Gravel Hill Enterprises - https://fromgravelhill.ca/
+
+// The version people see. Raise the last number by 1 for each new iPhone build (0.0.1, 0.0.2, ...).
+MARKETING_VERSION = 0.0.3
+
+// The build number. The GitHub workflow replaces it with the run number, so it always goes up.
+CURRENT_PROJECT_VERSION = 1
+
+PRODUCT_NAME = FGHGospel
+PRODUCT_BUNDLE_IDENTIFIER = ca.fromgravelhill.gospel
+
+// Your Apple Developer team ID (10 letters and numbers). Only needed for builds on a real iPhone.
+DEVELOPMENT_TEAM =

@@ -1,12 +1,13 @@
-// The Gospel from Gravel Hill - Android app
+// The Gospel from Gravel Hill - Android app.
+// The screens and most of the app live in ../shared, which the iPhone app uses too.
 // Built and maintained by From Gravel Hill Enterprises - https://fromgravelhill.ca/
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 // ---------------------------------------------------------------
@@ -18,10 +19,7 @@ val appVersion = "0.0.3"
 val versionParts = appVersion.split(".").map { it.toInt() }
 val appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
-// Where the app checks for new content (made by the website's own build with tools/build_catalog.py),
-// and the app's GitHub page (filled in by the GitHub workflow from the repository name).
-val catalogUrl: String = (findProperty("catalogUrl") as String?) ?: "https://gospel.fromgravelhill.ca/app/catalog.json"
-val repoUrl: String = (findProperty("repoUrl") as String?) ?: ""
+// The content list address and the GitHub page address are set in shared/build.gradle.kts.
 
 // Release signing: the GitHub workflow writes keystore.properties from the repository secrets.
 val keystoreProps = Properties().apply {
@@ -40,8 +38,6 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
-        buildConfigField("String", "CATALOG_URL", "\"$catalogUrl\"")
-        buildConfigField("String", "REPO_URL", "\"$repoUrl\"")
     }
 
     signingConfigs {
@@ -72,9 +68,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -84,32 +77,24 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
+    implementation(project(":shared"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.process)
-    implementation(libs.androidx.navigation.compose)
-
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.browser)
 
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
-    implementation(libs.okhttp)
-    implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 }

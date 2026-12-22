@@ -1,0 +1,348 @@
+# Builds and checks the iPhone app on every push to the iphone branch (or when run by hand).
+# It never touches main, never makes a release and never changes the Android app's releases.
+#
+#  1. Android check: the Android app still builds from the shared code (including the shrunk release build,
+#     left unsigned), and the shared tests pass.
+#  2. iPhone: the shared tests run on an iPhone simulator, the iPhone app is built for the simulator,
+#     opened on a simulated iPhone, and a picture of its first screen is saved with the build.
+#  3. TestFlight (only when run by hand with the box ticked): a signed build is sent to App Store Connect.
+#     This needs a paid Apple Developer membership and the secrets listed in IPHONE.md.
+#
+# The iPhone version comes from MARKETING_VERSION in iosApp/Configuration/Config.xcconfig.
+# Built and maintained by From Gravel Hill Enterprises - https://fromgravelhill.ca/
+
+name: Build iPhone app
+
+on:
+  push:
+    branches: [ iphone ]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: 'Also send a signed build to TestFlight (needs the Apple secrets in IPHONE.md)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The website whose content the app shows.
+  SITE_REPO: gospelfromgravelhill/gospelfromgravelhill.github.io
+  CATALOG_PATH: shared/src/commonMain/composeResources/files/catalog.json
+
+jobs:
+  android:
+    name: Android still builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the app files
+        uses: actions/checkout@v4
+
+      - name: Get the website files
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SITE_REPO }}
+          path: site
+
+      - name: Build the content list built into the app
+        run: python3 site/tools/build_catalog.py site "$CATALOG_PATH"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the shared tests and build the Android app (test builds, not signed, not published)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :shared:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+
+      - name: Keep the Android test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-build
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+  iphone:
+    name: iPhone app (simulator and unsigned)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Get the app files
+        uses: actions/checkout@v4
+
+      - name: Get the website files
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SITE_REPO }}
+          path: site
+
+      - name: Build the content list built into the app
+        run: python3 site/tools/build_catalog.py site "$CATALOG_PATH"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Work out the version
+        id: names
+        run: |
+          VERSION=$(sed -nE 's/^MARKETING_VERSION *= *([0-9.]+).*/\1/p' iosApp/Configuration/Config.xcconfig)
+          if [ -z "$VERSION" ]; then echo "::error::MARKETING_VERSION not found in iosApp/Configuration/Config.xcconfig"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "### iPhone app $VERSION (build ${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the shared tests on an iPhone simulator
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :shared:iosSimulatorArm64Test
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          cd iosApp
+          xcodegen generate
+
+      - name: Build the iPhone app for the simulator
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build | tee build/xcodebuild.log | grep -E "error:|warning: .*Swift|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/ios/Build/Products/Debug-iphonesimulator/FGHGospel.app
+
+      - name: Open the app on a simulated iPhone and take a picture
+        run: |
+          mkdir -p dist
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          phones = [d for runtime in sorted(data, reverse=True) if 'iOS' in runtime for d in data[runtime] if d['name'].startswith('iPhone')]
+          print(phones[0]['udid'] if phones else '')
+          ")
+          if [ -z "$DEVICE" ]; then echo "::warning::No simulated iPhone found, skipping the picture"; exit 0; fi
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/ios/Build/Products/Debug-iphonesimulator/FGHGospel.app
+          xcrun simctl launch "$DEVICE" ca.fromgravelhill.gospel
+          sleep 30
+          xcrun simctl io "$DEVICE" screenshot dist/iphone-first-screen.png
+          if ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i "FGHGospel"; then
+            echo "::error::The app closed unexpectedly on the simulated iPhone. The crash report is saved with this build."
+            mkdir -p dist/crash && cp ~/Library/Logs/DiagnosticReports/*FGHGospel* dist/crash/ || true
+            exit 1
+          fi
+          echo "The app opened and was still running after 30 seconds." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package the simulator build
+        if: always()
+        run: |
+          mkdir -p dist
+          if [ -d build/ios/Build/Products/Debug-iphonesimulator/FGHGospel.app ]; then
+            cd build/ios/Build/Products/Debug-iphonesimulator
+            zip -qr "$GITHUB_WORKSPACE/dist/FGHGospel-${{ steps.names.outputs.version }}-simulator.zip" FGHGospel.app
+          fi
+          cp "$GITHUB_WORKSPACE/build/xcodebuild.log" "$GITHUB_WORKSPACE/dist/" 2>/dev/null || true
+
+      - name: Build an unsigned copy for real iPhones and iPads
+        # For trying the app on your own iPhone or iPad without a paid Apple account:
+        # Sideloadly or AltStore on Windows signs this .ipa with a free Apple ID.
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p build dist
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build | tee build/xcodebuild-device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          APP=build/ios-device/Build/Products/Release-iphoneos/FGHGospel.app
+          test -d "$APP"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/dist/FGHGospel-${{ steps.names.outputs.version }}-unsigned.ipa" Payload)
+          cp build/xcodebuild-device.log dist/ || true
+          echo "Unsigned copy for real iPhones: FGHGospel-${{ steps.names.outputs.version }}-unsigned.ipa (sign it with Sideloadly or AltStore and a free Apple ID)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the simulator build, the picture and the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-simulator-${{ steps.names.outputs.version }}-build-${{ github.run_number }}
+          path: dist/
+          retention-days: 30
+
+  testflight:
+    name: TestFlight (signed build)
+    needs: iphone
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Get the app files
+        uses: actions/checkout@v4
+
+      - name: Get the website files
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SITE_REPO }}
+          path: site
+
+      - name: Build the content list built into the app
+        run: python3 site/tools/build_catalog.py site "$CATALOG_PATH"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the Apple secrets
+        env:
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+        run: |
+          missing=""
+          for name in IOS_CERTIFICATE_P12_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 APPLE_TEAM_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_BASE64; do
+            [ -z "${!name}" ] && missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first (Settings > Secrets and variables > Actions):$missing"
+            exit 1
+          fi
+
+      - name: Prepare the signing certificate and profile
+        id: signing
+        env:
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
+          echo "$IOS_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$PROFILE_PLIST"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" "$PROFILE_PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print Name" "$PROFILE_PLIST")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$APP_STORE_CONNECT_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          echo "profile_name=$PROFILE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          cd iosApp
+          xcodegen generate
+
+      - name: Build and sign the app for the App Store
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          mkdir -p build
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/FGHGospel.xcarchive \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="${{ steps.signing.outputs.profile_name }}" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            archive | tee build/archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          test -d build/FGHGospel.xcarchive
+
+      - name: Send the build to App Store Connect (TestFlight)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>ca.fromgravelhill.gospel</key><string>${{ steps.signing.outputs.profile_name }}</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/FGHGospel.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          echo "Build ${{ github.run_number }} was sent to App Store Connect. It shows in TestFlight after Apple finishes processing it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the signing files from the runner
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/keys"

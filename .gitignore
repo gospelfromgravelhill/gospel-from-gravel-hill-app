@@ -23,3 +23,16 @@ Thumbs.db
 captures/
 .externalNativeBuild/
 .cxx/
+
+# iPhone (Xcode) - the project is made from iosApp/project.yml by the build
+iosApp/iosApp.xcodeproj/
+iosApp/build/
+build/
+*.xcarchive
+*.ipa
+xcuserdata/
+DerivedData/
+*.p12
+*.mobileprovision
+*.p8
+.kotlin/

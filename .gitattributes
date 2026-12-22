@@ -1,0 +1,10 @@
+# Keep Unix line endings for scripts that run on the Linux and Mac build machines.
+gradlew text eol=lf
+*.sh text eol=lf
+*.swift text eol=lf
+*.yml text eol=lf
+*.pbxproj text eol=lf
+gradlew.bat text eol=crlf
+*.png binary
+*.webp binary
+*.jar binary
