@@ -97,8 +97,15 @@ data class Tract(
     override val pdf: String,
     override val cover: String? = null,
     override val author: String = "",
+    val topics: List<String> = emptyList(),
+    val scripture: String = "",
+    val description: String = "",
 ) : Readable {
     override val kind: String get() = Kind.TRACT
+
+    /** Everything a search looks through, in small letters. */
+    val searchText: String
+        get() = "$title $author $language $format ${topics.joinToString(" ")} $scripture $description".lowercase()
 }
 
 @Serializable

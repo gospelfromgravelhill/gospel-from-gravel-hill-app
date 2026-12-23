@@ -1,5 +1,14 @@
 # Changes
 
+## iPhone 0.0.5
+
+- Tracts now show what they are about, their main Bible references and their topics. Choose a topic in the Library, or tap one on a tract to see the others.
+- Search finds tracts by topic, Bible verse and description.
+- The tract of the day shows what it is about.
+- Privacy has a link to the full app privacy policy.
+- Built with Apple's current tools, with the privacy manifest and window start-up Apple requires.
+- The .ipa for iPhones and iPads is kept in a private draft release.
+
 ## iPhone 0.0.4
 
 - Fixed two build errors that stopped the iPhone 0.0.3 build on GitHub. No change to how the app looks or works.

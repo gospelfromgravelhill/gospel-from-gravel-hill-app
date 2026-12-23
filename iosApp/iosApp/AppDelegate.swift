@@ -10,8 +10,7 @@ import UserNotifications
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
-    var window: UIWindow?
-    private let bridge = AppBridge()
+    let bridge = AppBridge()
 
     func application(
         _ application: UIApplication,
@@ -28,23 +27,18 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
         UNUserNotificationCenter.current().delegate = self
 
         IosEntryKt.startApp(bridge: bridge)
-
-        let host = HostViewController(content: IosEntryKt.MainViewController())
-        bridge.host = host
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = host
-        window.makeKeyAndVisible()
-        self.window = window
         return true
     }
 
-    func applicationDidBecomeActive(_ application: UIApplication) {
-        bridge.refreshNotificationStatus()
-        IosEntryKt.appBecameActive()
-    }
-
-    func applicationDidEnterBackground(_ application: UIApplication) {
-        bridge.scheduleBackgroundCheckIfOn()
+    // The window itself is made in SceneDelegate.swift.
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = SceneDelegate.self
+        return configuration
     }
 
     // Show the new content notice even while the app is open.

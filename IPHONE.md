@@ -25,14 +25,15 @@ Settings, favourites and saved files use the same storage as the Android app, so
 Every push to the `iphone` branch runs **Build iPhone app** (`.github/workflows/build-iphone.yml`):
 
 1. **Android still builds:** runs the shared tests and builds an Android test APK. Nothing is signed for release and nothing is published.
-2. **iPhone app (simulator and unsigned):** runs the shared tests on an iPhone simulator, builds the app for the simulator, opens it on a simulated iPhone for 30 seconds and takes a picture of the first screen. The build fails if the app closes unexpectedly. It then builds an unsigned copy for real iPhones and iPads (`.ipa`).
+2. **iPhone app (tests, pictures and private release):** runs the shared tests on an iPhone simulator, builds the app for the simulator, opens it on a simulated iPhone for 30 seconds and takes a picture of the first screen, then does the same on a 13-inch iPad. The build fails if the app closes unexpectedly. It then makes the release `.ipa` for real iPhones and iPads and keeps it in a private draft release.
 3. **TestFlight:** only when the workflow is run by hand with the TestFlight box ticked. See below.
 
 The Android release workflow (`build-app.yml`) only runs on `main`, so pushes to `iphone` never make an Android release.
 
 Each run keeps:
 
-- `iphone-simulator-<version>-build-<number>`: the simulator app (`FGHGospel-<version>-simulator.zip`), the unsigned copy for real devices (`FGHGospel-<version>-unsigned.ipa`), the picture of the first screen and the Xcode build logs.
+- The draft release **iphone-v<version>** on the Releases page: `FGHGospel-<version>-unsigned.ipa`, the release build for real devices. Drafts can only be seen by people with write access to the repository.
+- `iphone-simulator-<version>-build-<number>`: the simulator app, `iphone-first-screen.png` and `ipad-first-screen.png` (in sizes the App Store accepts) and the Xcode build logs.
 - `android-test-build`: the Android test APK.
 
 ## Version numbers
@@ -49,7 +50,7 @@ The Android version stays in `app/build.gradle.kts`.
 
 ## Trying the app on your own iPhone or iPad (free, from Windows)
 
-The `.ipa` in each run is unsigned. A free Apple ID can sign it for your own devices:
+Download the `.ipa` from the draft release **iphone-v<version>**. It is unsigned; a free Apple ID can sign it for your own devices:
 
 1. On the Windows PC, install Apple's iTunes and iCloud from apple.com (not the Microsoft Store versions), then **Sideloadly** (sideloadly.io).
 2. Connect the iPhone or iPad with a USB cable and tap **Trust** on it.
@@ -96,6 +97,21 @@ On Windows, this PowerShell line copies a file as base64 text, ready to paste in
 ```
 
 6. Run **Actions → Build iPhone app → Run workflow**, choose the `iphone` branch and tick the TestFlight box. The build appears in TestFlight once Apple has processed it.
+
+The signed `.ipa` is also added to the private draft release as `FGHGospel-<version>-appstore.ipa`.
+
+### What Apple requires, and where it is
+
+| Requirement | Where it is |
+|---|---|
+| Built with Xcode 26 or later | The build picks Xcode 26 by itself |
+| Privacy manifest | `iosApp/iosApp/PrivacyInfo.xcprivacy` (no tracking, nothing collected) |
+| Scene start-up, needed once builds move to Xcode 27 | `iosApp/iosApp/SceneDelegate.swift` |
+| Privacy policy address | https://gospel.fromgravelhill.ca/app-privacy/ (also linked in the app under More, Privacy) |
+| Support address | https://gospel.fromgravelhill.ca/contact/ |
+| Encryption question | Answered in `Info.plist`: only standard encryption |
+| 1024 px icon with no see-through areas | `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset` |
+| Screenshots, 6.9-inch iPhone and 13-inch iPad | Saved by each build |
 
 Apple reviews apps before they go on the App Store. Apps that mostly show website content get a closer look, so the listing should point out what the app adds: reading offline, background audio with lock screen controls, saving, favourites and alerts.
 

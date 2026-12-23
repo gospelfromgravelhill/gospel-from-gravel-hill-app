@@ -1,10 +1,12 @@
 # Builds and checks the iPhone app on every push to the iphone branch (or when run by hand).
-# It never touches main, never makes a release and never changes the Android app's releases.
+# It never touches main and never changes the Android app's releases.
 #
 #  1. Android check: the Android app still builds from the shared code (including the shrunk release build,
 #     left unsigned), and the shared tests pass.
 #  2. iPhone: the shared tests run on an iPhone simulator, the iPhone app is built for the simulator,
-#     opened on a simulated iPhone, and a picture of its first screen is saved with the build.
+#     opened on a simulated iPhone and iPad, and pictures of its first screen are saved with the build
+#     (in the sizes the App Store asks for). The .ipa for real iPhones and iPads goes in a private
+#     draft release named iphone-v<version>, which only people with write access can see.
 #  3. TestFlight (only when run by hand with the box ticked): a signed build is sent to App Store Connect.
 #     This needs a paid Apple Developer membership and the secrets listed in IPHONE.md.
 #
@@ -43,10 +45,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Get the app files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Get the website files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ env.SITE_REPO }}
           path: site
@@ -55,7 +57,7 @@ jobs:
         run: python3 site/tools/build_catalog.py site "$CATALOG_PATH"
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -76,15 +78,17 @@ jobs:
           retention-days: 14
 
   iphone:
-    name: iPhone app (simulator and unsigned)
+    name: iPhone app (tests, pictures and private release)
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
+    permissions:
+      contents: write   # to keep the .ipa in a private draft release
     steps:
       - name: Get the app files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Get the website files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ env.SITE_REPO }}
           path: site
@@ -92,8 +96,14 @@ jobs:
       - name: Build the content list built into the app
         run: python3 site/tools/build_catalog.py site "$CATALOG_PATH"
 
+      - name: Use Xcode 26 (App Store Connect only accepts apps built with Xcode 26 or later)
+        run: |
+          XCODE=/Applications/Xcode_26.2.app
+          [ -d "$XCODE" ] || XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -141,10 +151,12 @@ jobs:
       - name: Open the app on a simulated iPhone and take a picture
         run: |
           mkdir -p dist
+          # The largest iPhone, so the picture is a size the App Store accepts.
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
           data = json.load(sys.stdin)['devices']
           phones = [d for runtime in sorted(data, reverse=True) if 'iOS' in runtime for d in data[runtime] if d['name'].startswith('iPhone')]
+          phones.sort(key=lambda d: 'Pro Max' not in d['name'])
           print(phones[0]['udid'] if phones else '')
           ")
           if [ -z "$DEVICE" ]; then echo "::warning::No simulated iPhone found, skipping the picture"; exit 0; fi
@@ -160,6 +172,26 @@ jobs:
             exit 1
           fi
           echo "The app opened and was still running after 30 seconds." >> "$GITHUB_STEP_SUMMARY"
+          xcrun simctl shutdown "$DEVICE" || true
+
+      - name: Take the same picture on a 13-inch iPad
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          PAD=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          pads = [d for runtime in sorted(data, reverse=True) if 'iOS' in runtime for d in data[runtime] if d['name'].startswith('iPad') and '13-inch' in d['name']]
+          print(pads[0]['udid'] if pads else '')
+          ")
+          if [ -z "$PAD" ]; then echo "::warning::No 13-inch iPad found, skipping its picture"; exit 0; fi
+          xcrun simctl boot "$PAD"
+          xcrun simctl bootstatus "$PAD" -b
+          xcrun simctl install "$PAD" build/ios/Build/Products/Debug-iphonesimulator/FGHGospel.app
+          xcrun simctl launch "$PAD" ca.fromgravelhill.gospel
+          sleep 30
+          xcrun simctl io "$PAD" screenshot dist/ipad-first-screen.png
+          xcrun simctl shutdown "$PAD" || true
 
       - name: Package the simulator build
         if: always()
@@ -171,13 +203,12 @@ jobs:
           fi
           cp "$GITHUB_WORKSPACE/build/xcodebuild.log" "$GITHUB_WORKSPACE/dist/" 2>/dev/null || true
 
-      - name: Build an unsigned copy for real iPhones and iPads
-        # For trying the app on your own iPhone or iPad without a paid Apple account:
-        # Sideloadly or AltStore on Windows signs this .ipa with a free Apple ID.
-        continue-on-error: true
+      - name: Build the release .ipa for real iPhones and iPads
+        # The full release build. It is unsigned until there is a paid Apple account: for now,
+        # Sideloadly or AltStore on Windows signs it with a free Apple ID for your own devices.
         run: |
           set -o pipefail
-          mkdir -p build dist
+          mkdir -p build dist private
           xcodebuild \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
@@ -192,13 +223,37 @@ jobs:
             build | tee build/xcodebuild-device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           APP=build/ios-device/Build/Products/Release-iphoneos/FGHGospel.app
           test -d "$APP"
+          test -f "$APP/PrivacyInfo.xcprivacy" || { echo "::error::Apple's privacy manifest is missing from the app"; exit 1; }
+          echo "Built with $(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$APP/Info.plist")" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p build/ipa/Payload
           cp -R "$APP" build/ipa/Payload/
-          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/dist/FGHGospel-${{ steps.names.outputs.version }}-unsigned.ipa" Payload)
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/private/FGHGospel-${{ steps.names.outputs.version }}-unsigned.ipa" Payload)
           cp build/xcodebuild-device.log dist/ || true
-          echo "Unsigned copy for real iPhones: FGHGospel-${{ steps.names.outputs.version }}-unsigned.ipa (sign it with Sideloadly or AltStore and a free Apple ID)." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the simulator build, the picture and the build log
+      - name: Write the release notes
+        run: |
+          VERSION="${{ steps.names.outputs.version }}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## iPhone " v "([^0-9.]|$)" { show = 1; next }
+            /^## / && show { exit }
+            show { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "iPhone version $VERSION" > notes.md; fi
+
+      - name: Keep the .ipa in a private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="iphone-v${{ steps.names.outputs.version }}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" private/*.ipa --clobber
+          else
+            gh release create "$TAG" private/*.ipa --draft --prerelease --target "$GITHUB_SHA" \
+              --title "iPhone ${{ steps.names.outputs.version }} (private)" --notes-file notes.md
+          fi
+          echo "The .ipa is in the draft release $TAG, on the Releases page. Only people with write access can see it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the simulator build, the pictures and the build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -212,12 +267,14 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
     runs-on: macos-15
     timeout-minutes: 90
+    permissions:
+      contents: write   # to keep the signed .ipa in the private draft release
     steps:
       - name: Get the app files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Get the website files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ env.SITE_REPO }}
           path: site
@@ -225,8 +282,14 @@ jobs:
       - name: Build the content list built into the app
         run: python3 site/tools/build_catalog.py site "$CATALOG_PATH"
 
+      - name: Use Xcode 26 (App Store Connect only accepts apps built with Xcode 26 or later)
+        run: |
+          XCODE=/Applications/Xcode_26.2.app
+          [ -d "$XCODE" ] || XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -340,6 +403,16 @@ jobs:
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
             -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
           echo "Build ${{ github.run_number }} was sent to App Store Connect. It shows in TestFlight after Apple finishes processing it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the signed .ipa in the private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -nE 's/^MARKETING_VERSION *= *([0-9.]+).*/\1/p' iosApp/Configuration/Config.xcconfig)
+          sed 's#<key>destination</key><string>upload</string>#<key>destination</key><string>export</string>#' build/ExportOptions.plist > build/ExportFile.plist
+          xcodebuild -exportArchive -archivePath build/FGHGospel.xcarchive -exportOptionsPlist build/ExportFile.plist -exportPath build/signed
+          mv build/signed/*.ipa "build/FGHGospel-$VERSION-appstore.ipa"
+          gh release upload "iphone-v$VERSION" "build/FGHGospel-$VERSION-appstore.ipa" --clobber
 
       - name: Remove the signing files from the runner
         if: always()

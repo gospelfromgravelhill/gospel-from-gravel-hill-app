@@ -29,7 +29,7 @@ class SharedLogicTest {
           "format": 1,
           "generated": "2026-12-20T02:51:00Z",
           "tracts": [
-            {"id": "tracts/the-way", "title": "The Way", "pdf": "https://example.org/the-way.pdf", "language": "English"},
+            {"id": "tracts/the-way", "title": "The Way", "pdf": "https://example.org/the-way.pdf", "language": "English", "topics": ["Assurance"], "scripture": "John 14:6", "description": "The one way to God."},
             {"id": "tracts/el-camino", "title": "El Camino", "pdf": "https://example.org/el-camino.pdf", "language": "Spanish"}
           ],
           "articles": [
@@ -51,6 +51,16 @@ class SharedLogicTest {
         assertEquals(listOf("Part one", "Part two"), catalog.seriesParts("Grace").map { it.title })
         assertEquals("St. John's Conference", catalog.session("s/1")?.displayTitle)
         assertEquals("English", catalog.tracts.first().language)
+    }
+
+    @Test
+    fun readsTractTopicsAndSearchesThem() {
+        val catalog = json.decodeFromString(Catalog.serializer(), sample)
+        val way = catalog.tract("tracts/the-way")
+        assertEquals(listOf("Assurance"), way?.topics)
+        assertTrue(way?.searchText?.contains("john 14:6") == true)
+        assertTrue(way?.searchText?.contains("assurance") == true)
+        assertEquals(emptyList<String>(), catalog.tract("tracts/el-camino")?.topics)
     }
 
     @Test
