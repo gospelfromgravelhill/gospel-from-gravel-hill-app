@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- One-colour version for themed icons: the sun lighter, the cross and hill solid -->
+    <path
+        android:fillColor="#59FFFFFF"
+        android:pathData="M34.03,58.22a19.97,19.97 0,1 1,39.94 0a19.97,19.97 0,1 1,-39.94 0Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0 90.14L15.19 79.88C30.66 69.47 43.31 66.38 54 66.38C64.69 66.38 77.34 69.47 92.81 79.88L108 90.14V108H0Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M51.89 35.44H56.11V43.88H64.69V48.09H56.11V68.62H51.89V48.09H43.31V43.88H51.89Z" />
+</vector>

@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notification icon: the sailboat in one colour -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group android:translateX="-4" android:translateY="-6" android:scaleX="1.08" android:scaleY="1.08" android:pivotX="54" android:pivotY="54">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M53.2,28h1.8v40h-1.8z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M56.4,31.5C63,39 70,52 73.5,64.5L56.4,64.5Z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M51.8,36.5C47.5,44 41.5,55 36.5,64.5L51.8,64.5Z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M33,67h42.5l-6.2,7.8c-0.5,0.6 -1.2,1 -2,1h-26c-0.8,0 -1.5,-0.4 -2,-1z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M55,28l7,2.4l-7,2.4z" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Notification icon: the cross on the hill in one colour -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.6,2.5H13.4V6.5H17.5V9.3H13.4V17H10.6V9.3H6.5V6.5H10.6Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.5,21.5C5.5,17 8.8,15.5 12,15.5C15.2,15.5 18.5,17 22.5,21.5Z" />
 </vector>

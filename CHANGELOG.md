@@ -1,5 +1,9 @@
 # Changes
 
+## 0.0.5
+
+- New app icon: the cross on the hill of Calvary before the setting sun. The opening screen and notifications match it.
+
 ## 0.0.4
 
 - Tracts now show what they are about, their main Bible references and their topics. Choose a topic in the Library, or tap one on a tract to see the others.
