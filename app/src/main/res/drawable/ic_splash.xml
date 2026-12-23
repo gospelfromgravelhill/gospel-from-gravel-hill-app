@@ -4,12 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- The cross on the hill before the setting sun -->
     <path
-        android:fillColor="#FFE59A78"
-        android:pathData="M54,70m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
-    <path android:fillColor="#FF1E3A4C" android:pathData="M53.2,28h1.8v40h-1.8z" />
-    <path android:fillColor="#FF1E3A4C" android:pathData="M56.4,31.5C63,39 70,52 73.5,64.5L56.4,64.5Z" />
-    <path android:fillColor="#FF1E3A4C" android:pathData="M51.8,36.5C47.5,44 41.5,55 36.5,64.5L51.8,64.5Z" />
-    <path android:fillColor="#FF1E3A4C" android:pathData="M33,67h42.5l-6.2,7.8c-0.5,0.6 -1.2,1 -2,1h-26c-0.8,0 -1.5,-0.4 -2,-1z" />
-    <path android:fillColor="#FF1E3A4C" android:pathData="M55,28l7,2.4l-7,2.4z" />
+        android:fillColor="#FFF9C98A"
+        android:pathData="M24,54a30,30 0,1 1,60 0a30,30 0,1 1,-60 0Z" />
+    <path
+        android:fillColor="#FF17163A"
+        android:pathData="M25.72,64Q54,54 82.28,64A30,30 0,0 1,25.72,64Z" />
+    <path
+        android:fillColor="#FF17163A"
+        android:pathData="M51.9,33H56.1V41H64.5V45.2H56.1V62H51.9V45.2H43.5V41H51.9Z" />
 </vector>

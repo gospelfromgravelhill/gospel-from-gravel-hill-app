@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sailboat, after the website's favicon -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M53.2,28h1.8v40h-1.8z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M56.4,31.5C63,39 70,52 73.5,64.5L56.4,64.5Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M51.8,36.5C47.5,44 41.5,55 36.5,64.5L51.8,64.5Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M33,67h42.5l-6.2,7.8c-0.5,0.6 -1.2,1 -2,1h-26c-0.8,0 -1.5,-0.4 -2,-1z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M55,28l7,2.4l-7,2.4z" />
+    <!-- The hill of Calvary -->
+    <path
+        android:fillColor="#FF17163A"
+        android:pathData="M0 90.14L15.19 79.88C30.66 69.47 43.31 66.38 54 66.38C64.69 66.38 77.34 69.47 92.81 79.88L108 90.14V108H0Z" />
+    <!-- The cross -->
+    <path
+        android:fillColor="#FF17163A"
+        android:pathData="M51.89 35.44H56.11V43.88H64.69V48.09H56.11V68.62H51.89V48.09H43.31V43.88H51.89Z" />
 </vector>

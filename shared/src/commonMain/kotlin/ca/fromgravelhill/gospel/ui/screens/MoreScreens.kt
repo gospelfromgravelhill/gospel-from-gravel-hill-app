@@ -177,7 +177,7 @@ fun CreditCard() {
     }
 }
 
-/** The app icon: the sailboat on the evening sea, drawn the same way on Android and iPhone. */
+/** The app icon: the cross on the hill of Calvary, drawn the same way on Android and iPhone. */
 @Composable
 fun AppIcon(modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {

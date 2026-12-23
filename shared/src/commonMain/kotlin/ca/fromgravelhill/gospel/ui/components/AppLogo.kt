@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * The app icon (evening sky, setting sun, sea and the sailboat from the website's favicon),
+ * The app icon (the cross on the hill of Calvary before the setting sun),
  * drawn from the same shapes as the Android launcher icon so it looks the same everywhere.
  */
 val AppLogo: ImageVector by lazy {
@@ -24,41 +24,23 @@ val AppLogo: ImageVector by lazy {
         addPath(
             pathData = addPathNodes("M0,0h108v108h-108z"),
             fill = Brush.linearGradient(
-                0f to Color(0xFF2A3550),
-                0.55f to Color(0xFF7D5578),
-                1f to Color(0xFFE59A78),
-                start = Offset(54f, 0f),
-                end = Offset(54f, 72f),
+                0f to Color(0xFF3A2A5E),
+                0.5f to Color(0xFFC4617A),
+                1f to Color(0xFFFFC27A),
+                start = Offset(54f, 18f),
+                end = Offset(54f, 90f),
             ),
         )
         // Setting sun
         addPath(
-            pathData = addPathNodes("M54,72m-15,0a15,15 0,1 1,30 0a15,15 0,1 1,-30 0"),
-            fill = SolidColor(Color(0xFFF6C78A)),
+            pathData = addPathNodes("M34.03,58.22a19.97,19.97 0,1 1,39.94 0a19.97,19.97 0,1 1,-39.94 0Z"),
+            fill = SolidColor(Color(0xFFFFE2A8)),
         )
-        // Sea
-        addPath(
-            pathData = addPathNodes("M0,72h108v36h-108z"),
-            fill = Brush.linearGradient(
-                0f to Color(0xFF3E5F73),
-                1f to Color(0xFF1B3140),
-                start = Offset(54f, 72f),
-                end = Offset(54f, 108f),
-            ),
-        )
-        // Sun on the water
-        addPath(
-            pathData = addPathNodes("M42,76h24v1.6h-24z M46,80h16v1.4h-16z M50,84h8v1.2h-8z"),
-            fill = SolidColor(Color(0x55F6C78A)),
-        )
-        // Sailboat
-        val white = SolidColor(Color.White)
+        // The hill of Calvary, then the cross
+        val ink = SolidColor(Color(0xFF17163A))
         listOf(
-            "M53.2,28h1.8v40h-1.8z",
-            "M56.4,31.5C63,39 70,52 73.5,64.5L56.4,64.5Z",
-            "M51.8,36.5C47.5,44 41.5,55 36.5,64.5L51.8,64.5Z",
-            "M33,67h42.5l-6.2,7.8c-0.5,0.6 -1.2,1 -2,1h-26c-0.8,0 -1.5,-0.4 -2,-1z",
-            "M55,28l7,2.4l-7,2.4z",
-        ).forEach { addPath(pathData = addPathNodes(it), fill = white) }
+            "M0 90.14L15.19 79.88C30.66 69.47 43.31 66.38 54 66.38C64.69 66.38 77.34 69.47 92.81 79.88L108 90.14V108H0Z",
+            "M51.89 35.44H56.11V43.88H64.69V48.09H56.11V68.62H51.89V48.09H43.31V43.88H51.89Z",
+        ).forEach { addPath(pathData = addPathNodes(it), fill = ink) }
     }.build()
 }

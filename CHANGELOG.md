@@ -1,5 +1,9 @@
 # Changes
 
+## iPhone 0.0.6
+
+- New app icon: the cross on the hill of Calvary before the setting sun. The opening screen and lock screen picture match it.
+
 ## iPhone 0.0.5
 
 - Tracts now show what they are about, their main Bible references and their topics. Choose a topic in the Library, or tap one on a tract to see the others.
