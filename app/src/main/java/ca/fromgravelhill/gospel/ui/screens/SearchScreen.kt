@@ -68,7 +68,7 @@ fun SearchScreen(navigator: Navigator) {
         if (words.isEmpty()) emptyList()
         else (catalog.tracts + catalog.articles + catalog.books).filter { r ->
             val extra = when (r) {
-                is ca.fromgravelhill.gospel.data.Tract -> "${r.language} ${r.format}"
+                is ca.fromgravelhill.gospel.data.Tract -> r.searchText
                 is ca.fromgravelhill.gospel.data.Article -> r.series ?: ""
                 else -> ""
             }
@@ -100,7 +100,7 @@ fun SearchScreen(navigator: Navigator) {
                 }
                 SearchField(
                     value = query,
-                    placeholder = "Search titles, authors and speakers",
+                    placeholder = "Search titles, topics and speakers",
                     modifier = Modifier
                         .weight(1f)
                         .padding(bottom = 8.dp)
@@ -111,7 +111,7 @@ fun SearchScreen(navigator: Navigator) {
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (words.isEmpty()) {
-                item { EmptyMessage("Search everything", "Type a title, an author, a speaker, a language or a Bible book.") }
+                item { EmptyMessage("Search everything", "Type a title, a topic, an author, a speaker, a language or a Bible verse.") }
                 return@LazyColumn
             }
             if (readables.isEmpty() && sessions.isEmpty() && tracks.isEmpty()) {

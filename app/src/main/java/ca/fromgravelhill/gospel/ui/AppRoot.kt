@@ -112,6 +112,12 @@ class Navigator(private val nav: NavHostController) {
         launchSingleTop = true
         restoreState = true
     }
+
+    /** Opens a section at its first screen instead of where the person left it. */
+    fun freshTab(route: String) = nav.navigate(route) {
+        popUpTo(nav.graph.findStartDestination().id)
+        launchSingleTop = true
+    }
 }
 
 @Composable

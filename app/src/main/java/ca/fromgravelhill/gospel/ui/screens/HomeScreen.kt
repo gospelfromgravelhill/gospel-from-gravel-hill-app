@@ -465,6 +465,10 @@ private fun TractOfTheDay(tract: Tract, onOpen: () -> Unit, onRead: () -> Unit) 
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    if (tract.description.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(tract.description, style = MaterialTheme.typography.bodyMedium, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    }
                     Spacer(Modifier.height(12.dp))
                     Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) { Text("Read") }
                     SendPdfButton(

@@ -62,9 +62,10 @@ import ca.fromgravelhill.gospel.ui.components.CoverImage
 import ca.fromgravelhill.gospel.ui.components.EmptyMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Which Library tab is showing, so Home can open a chosen tab. */
+/** Which Library tab and tract topic are showing, so other screens can open a chosen one. */
 object LibraryTab {
     val selected = MutableStateFlow(0)
+    val topic = MutableStateFlow<String?>(null)
 }
 
 @Composable
@@ -97,22 +98,25 @@ fun LibraryScreen(navigator: Navigator) {
 @Composable
 private fun TractsTab(catalog: Catalog, navigator: Navigator) {
     var query by rememberSaveable { mutableStateOf("") }
+    val topic by LibraryTab.topic.collectAsStateWithLifecycle()
     var language by rememberSaveable { mutableStateOf<String?>(null) }
     var format by rememberSaveable { mutableStateOf<String?>(null) }
     var newest by rememberSaveable { mutableStateOf(false) }
 
+    val topics = remember(catalog) { catalog.tracts.flatMap { it.topics }.distinct().sorted() }
     val languages = remember(catalog) {
         catalog.tracts.groupingBy { it.language }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.key == "English" }.thenBy { it.key })
             .map { it.key }
     }
     val formats = remember(catalog) { catalog.tracts.map { it.format }.distinct().sorted() }
-    val shown = remember(catalog, query, language, format, newest) {
-        val q = query.trim().lowercase()
+    val shown = remember(catalog, query, topic, language, format, newest) {
+        val words = query.trim().lowercase().split(" ").filter { it.isNotBlank() }
         catalog.tracts
+            .filter { t -> topic.let { it == null || t.topics.contains(it) } }
             .filter { language == null || it.language == language }
             .filter { format == null || it.format == format }
-            .filter { q.isEmpty() || "${it.title} ${it.author} ${it.language} ${it.format}".lowercase().contains(q) }
+            .filter { t -> words.isEmpty() || t.searchText.let { text -> words.all { text.contains(it) } } }
             .let { list -> if (newest) list.sortedByDescending { it.sort } else list }
     }
 
@@ -125,19 +129,22 @@ private fun TractsTab(catalog: Catalog, navigator: Navigator) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                SearchField(query, "Search tracts") { query = it }
+                SearchField(query, "Title, topic or Bible verse") { query = it }
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (topics.isNotEmpty()) {
+                        ChoiceChip("Topic", topic, topics, "All topics") { LibraryTab.topic.value = it }
+                    }
                     ChoiceChip("Language", language, languages, "All languages") { language = it }
                     ChoiceChip("Format", format, formats, "All formats") { format = it }
                     FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text("Newest first") })
                 }
                 Text(
-                    "${shown.size} tracts",
+                    if (shown.size == 1) "1 tract" else "${shown.size} tracts",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),

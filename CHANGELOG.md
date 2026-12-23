@@ -1,5 +1,12 @@
 # Changes
 
+## 0.0.4
+
+- Tracts now show what they are about, their main Bible references and their topics. Choose a topic in the Library, or tap one on a tract to see the others.
+- Search finds tracts by topic, Bible verse and description.
+- The tract of the day shows what it is about.
+- Privacy has a link to the full app privacy policy.
+
 ## 0.0.3
 
 - New Home screen with its own look: a navy header lit like a lantern, search and the four sections at the top, a tract of the day, and shelves of new tracts, the latest messages, new articles and books.

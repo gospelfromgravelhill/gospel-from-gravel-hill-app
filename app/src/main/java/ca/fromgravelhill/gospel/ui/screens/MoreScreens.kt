@@ -424,6 +424,7 @@ private fun AppPrivacy(navigator: Navigator, sitePrivacyUrl: String) {
                 Text(p, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp))
             }
             item {
+                TextButton(onClick = { openWeb(context, sitePrivacyUrl.replace("/privacy/", "/app-privacy/")) }) { Text("The full app privacy policy") }
                 TextButton(onClick = { openWeb(context, sitePrivacyUrl) }) { Text("The website's privacy page") }
             }
         }

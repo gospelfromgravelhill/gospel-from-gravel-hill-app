@@ -3,6 +3,7 @@
 package ca.fromgravelhill.gospel.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -33,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,8 +56,8 @@ import ca.fromgravelhill.gospel.ui.Routes
 import ca.fromgravelhill.gospel.ui.components.CoverImage
 import ca.fromgravelhill.gospel.ui.components.FavouriteButton
 import ca.fromgravelhill.gospel.ui.components.SaveButton
-import ca.fromgravelhill.gospel.ui.components.SendPdfButton
 import ca.fromgravelhill.gospel.ui.components.SectionTitle
+import ca.fromgravelhill.gospel.ui.components.SendPdfButton
 import ca.fromgravelhill.gospel.ui.components.formatDate
 import ca.fromgravelhill.gospel.ui.components.openWeb
 import ca.fromgravelhill.gospel.ui.components.shareLink
@@ -118,6 +121,10 @@ fun ItemScreen(navigator: Navigator, kind: String, id: String) {
                         }
                     }
                 }
+            }
+
+            if (doc is Tract && (doc.description.isNotBlank() || doc.scripture.isNotBlank() || doc.topics.isNotEmpty())) {
+                item { TractSummary(doc, navigator) }
             }
 
             item {
@@ -194,6 +201,39 @@ fun ItemScreen(navigator: Navigator, kind: String, id: String) {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** What the tract is about, its main Bible references, and its topics (tap one to see the others). */
+@Composable
+private fun TractSummary(tract: Tract, navigator: Navigator) {
+    Column(
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (tract.description.isNotBlank()) {
+            Text(tract.description, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (tract.scripture.isNotBlank()) {
+            Text(tract.scripture, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        if (tract.topics.isNotEmpty()) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                tract.topics.forEach { topic ->
+                    SuggestionChip(
+                        onClick = {
+                            LibraryTab.selected.value = 0
+                            LibraryTab.topic.value = topic
+                            navigator.freshTab(Routes.LIBRARY)
+                        },
+                        label = { Text(topic) },
+                    )
                 }
             }
         }

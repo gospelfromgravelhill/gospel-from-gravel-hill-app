@@ -13,7 +13,7 @@ plugins {
 // App version. Raise the last number by 1 for every new release.
 // The version code is worked out from it (0.0.1 -> 1, 0.1.0 -> 100, 1.2.3 -> 10203).
 // ---------------------------------------------------------------
-val appVersion = "0.0.3"
+val appVersion = "0.0.4"
 
 val versionParts = appVersion.split(".").map { it.toInt() }
 val appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
