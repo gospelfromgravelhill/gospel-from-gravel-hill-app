@@ -13,7 +13,7 @@ plugins {
 // App version. Raise the last number by 1 for every new release.
 // The version code is worked out from it (0.0.1 -> 1, 0.1.0 -> 100, 1.2.3 -> 10203).
 // ---------------------------------------------------------------
-val appVersion = "0.0.5"
+val appVersion = "0.0.6"
 
 val versionParts = appVersion.split(".").map { it.toInt() }
 val appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
@@ -22,6 +22,10 @@ val appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionPa
 // and the app's GitHub page (filled in by the GitHub workflow from the repository name).
 val catalogUrl: String = (findProperty("catalogUrl") as String?) ?: "https://gospel.fromgravelhill.ca/app/catalog.json"
 val repoUrl: String = (findProperty("repoUrl") as String?) ?: ""
+
+// The Google Play bundle is built with -PforPlay=true. Google Play apps may only be updated by
+// Google Play, so that version has no link to the downloads on GitHub.
+val forPlay: Boolean = (findProperty("forPlay") as String?) == "true"
 
 // Release signing: the GitHub workflow writes keystore.properties from the repository secrets.
 val keystoreProps = Properties().apply {
@@ -42,6 +46,7 @@ android {
         versionName = appVersion
         buildConfigField("String", "CATALOG_URL", "\"$catalogUrl\"")
         buildConfigField("String", "REPO_URL", "\"$repoUrl\"")
+        buildConfigField("boolean", "FOR_PLAY", "$forPlay")
     }
 
     signingConfigs {

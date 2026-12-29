@@ -1,0 +1,61 @@
+# Takes the Google Play pictures and the background-audio video from the released app, on a
+# simulated Android phone. It only runs by hand: Actions > Google Play pictures > Run workflow.
+# Download the result from the bottom of the finished run (kept for 30 days).
+# Built and maintained by From Gravel Hill Enterprises - https://fromgravelhill.ca/
+
+name: Google Play pictures
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Get the app files
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Get the released APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -nE 's/^val appVersion = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          echo "### Google Play pictures for $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          gh release download "v$VERSION" --pattern '*.apk' --output app.apk
+          pip install --quiet pillow
+
+      - name: Let the simulated phone run at full speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app and take the pictures
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r app.apk
+            python3 play-store/take_pictures.py pictures | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: google-play-pictures
+          path: pictures/
+          retention-days: 30

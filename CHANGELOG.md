@@ -1,5 +1,9 @@
 # Changes
 
+## 0.0.6
+
+- Made ready for Google Play: the Google Play version is updated by Google Play, so it has no link to the downloads on GitHub. The version from GitHub keeps it.
+
 ## 0.0.5
 
 - New app icon: the cross on the hill of Calvary before the setting sun. The opening screen and notifications match it.

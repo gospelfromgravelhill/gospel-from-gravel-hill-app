@@ -103,10 +103,15 @@ fun MoreScreen(navigator: Navigator) {
                     openWeb(context, site.url)
                 }
                 MoreRow(Icons.Filled.Share, "Share this app", "Send the app to a friend") {
-                    val link = BuildConfig.REPO_URL.ifBlank { site.url }.let { if (BuildConfig.REPO_URL.isNotBlank()) "$it/releases/latest" else it }
+                    val link = when {
+                        BuildConfig.FOR_PLAY -> "https://play.google.com/store/apps/details?id=" + BuildConfig.APPLICATION_ID
+                        BuildConfig.REPO_URL.isNotBlank() -> BuildConfig.REPO_URL + "/releases/latest"
+                        else -> site.url
+                    }
                     shareLink(context, "The Gospel from Gravel Hill app", link)
                 }
-                if (BuildConfig.REPO_URL.isNotBlank()) {
+                // Not in the Google Play version, which is only updated by Google Play.
+                if (!BuildConfig.FOR_PLAY && BuildConfig.REPO_URL.isNotBlank()) {
                     MoreRow(Icons.Filled.SystemUpdate, "Get the latest version", "Download page for the app") {
                         openWeb(context, BuildConfig.REPO_URL + "/releases/latest")
                     }
