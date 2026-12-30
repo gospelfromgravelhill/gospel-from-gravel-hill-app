@@ -32,6 +32,10 @@ from PIL import Image
 APP = "ca.fromgravelhill.gospel"
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "pictures")
 
+# Android shows a bar with other apps' icons along the bottom of a tablet. The simulated tablet is
+# made this much taller, and the bar is cut off the picture.
+TABLET_BAR = 113
+
 # folder, width, height, density. The density decides whether the app thinks it is on a phone or a tablet.
 DEVICES = [
     ("phone", 1080, 1920, 420),
@@ -72,22 +76,23 @@ def screen():
     return []
 
 
-def find(words, wait=20, last=False):
-    """Where these words are on the screen: an exact match first, then one that starts with them."""
+def find(words, wait=20, lowest=False, exact=False):
+    """Where these words are on the screen: an exact match first, then one that starts with
+    them (unless exact). "lowest" takes the one furthest down, for words that are also in a search box."""
     end = time.time() + wait
     while True:
         items = screen()
-        for test in (lambda t: t == words, lambda t: t.startswith(words)):
+        for test in (lambda t: t == words, lambda t: not exact and t.startswith(words)):
             hits = [box for text, box in items if test(text)]
             if hits:
-                return hits[-1] if last else hits[0]
+                return max(hits, key=lambda box: box[1]) if lowest else hits[0]
         if time.time() > end:
             return None
         time.sleep(1)
 
 
-def tap(words, wait=20, last=False, pause=2.0):
-    box = find(words, wait, last)
+def tap(words, wait=20, lowest=False, exact=False, pause=2.0):
+    box = find(words, wait, lowest, exact)
     if not box:
         raise LookupError(f'"{words}" was not on the screen')
     shell("input", "tap", str((box[0] + box[2]) // 2), str((box[1] + box[3]) // 2))
@@ -150,8 +155,11 @@ def open_tract():
     tap("Library")
     tap("Search")
     shell("input", "text", TRACT.replace(" ", "%s"))
-    time.sleep(2)
-    tap(TRACT, last=True)
+    if not find("Reading (", wait=20):
+        raise LookupError(f"search did not find {TRACT}")
+    tap(TRACT, lowest=True, exact=True)
+    if not find("Read", wait=20, exact=True):
+        raise LookupError(f"{TRACT} did not open")
 
 
 def tract(folder):
@@ -162,8 +170,10 @@ def tract(folder):
 
 def reader(folder):
     open_tract()
-    tap("Read")
-    time.sleep(25)      # the PDF comes from the Internet Archive
+    tap("Read", exact=True)
+    if not find("Page 1", wait=60):      # the PDF comes from the Internet Archive
+        raise LookupError("the reader did not open")
+    time.sleep(8)
     save(folder, "5-reader")
 
 
@@ -250,15 +260,15 @@ def main():
     shell("cmd", "uimode", "night", "no")
     shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
     shell("pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
-    tidy_status_bar()
 
     taken = 0
     for number, (folder, w, h, density) in enumerate(DEVICES):
         print(folder)
         size = (w, h)
-        shell("wm", "size", f"{w}x{h}")
+        shell("wm", "size", f"{w}x{h + (TABLET_BAR if folder != 'phone' else 0)}")
         shell("wm", "density", str(density))
         time.sleep(4)
+        tidy_status_bar()       # changing the size brings the real clock and notices back
         if number == 0:     # close the two first-day hints on Home
             for _ in range(2):
                 attempt("the first-day hints", lambda: tap("Close", wait=8))
