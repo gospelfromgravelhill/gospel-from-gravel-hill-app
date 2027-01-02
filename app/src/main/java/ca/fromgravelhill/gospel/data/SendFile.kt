@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Sends the PDF itself (not just a link) to another app, such as WhatsApp, Messages or email,
+ * Sends the PDF or picture itself (not just a link) to another app, such as WhatsApp, Messages or email,
  * so a tract can be handed on to someone who may not open a website.
  */
 object SendFile {
@@ -29,11 +29,11 @@ object SendFile {
         val copy = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "share").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            File(dir, safeName(title) + ".pdf").also { source.copyTo(it, overwrite = true) }
+            File(dir, safeName(title) + "." + FileType.ending(pdfUrl)).also { source.copyTo(it, overwrite = true) }
         }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", copy)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
+            type = FileType.mime(pdfUrl)
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, "$title\n$pageUrl")

@@ -49,7 +49,7 @@ import ca.fromgravelhill.gospel.ui.components.SectionTitle
 
 private data class TrackHit(val session: AudioSession, val index: Int)
 
-/** Searches every tract, article, book, message series and recording title. */
+/** Searches every tract, article, book, chart, message series and recording title. */
 @Composable
 fun SearchScreen(navigator: Navigator) {
     val catalog = rememberCatalog()
@@ -66,9 +66,10 @@ fun SearchScreen(navigator: Navigator) {
 
     val readables: List<Readable> = remember(catalog, query) {
         if (words.isEmpty()) emptyList()
-        else (catalog.tracts + catalog.articles + catalog.books).filter { r ->
+        else (catalog.tracts + catalog.articles + catalog.books + catalog.charts).filter { r ->
             val extra = when (r) {
                 is ca.fromgravelhill.gospel.data.Tract -> r.searchText
+                is ca.fromgravelhill.gospel.data.Chart -> r.searchText
                 is ca.fromgravelhill.gospel.data.Article -> r.series ?: ""
                 else -> ""
             }
@@ -122,15 +123,10 @@ fun SearchScreen(navigator: Navigator) {
                 items(readables.take(80), key = { it.kind + it.id }) { r ->
                     ListItem(
                         modifier = Modifier.clickable { navigator.open(Routes.item(r.kind, r.id)) },
-                        leadingContent = { CoverImage(r.cover, r.title, Modifier.width(40.dp), corner = 5.dp) },
+                        leadingContent = { CoverImage(r.cover, r.title, Modifier.width(40.dp), corner = 5.dp, wide = r.kind == Kind.CHART) },
                         headlineContent = { Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
-                            val kind = when (r.kind) {
-                                Kind.TRACT -> "Tract"
-                                Kind.ARTICLE -> "Article"
-                                else -> "Book"
-                            }
-                            Text(listOfNotNull(kind, r.author.ifBlank { null }).joinToString(" · "), maxLines = 1)
+                            Text(listOfNotNull(Kind.label(r.kind), r.author.ifBlank { null }).joinToString(" · "), maxLines = 1)
                         },
                     )
                 }

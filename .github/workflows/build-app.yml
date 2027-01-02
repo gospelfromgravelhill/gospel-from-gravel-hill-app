@@ -145,12 +145,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="play-v${{ steps.names.outputs.version }}"
+          {
+            echo "App bundle for Google Play. Only people with write access to the repository can see this draft."
+            echo
+            echo "**Release notes to paste into Google Play:**"
+            echo
+            echo '```'
+            echo '<en-CA>'
+            cat play-store/en-CA/release-notes.txt
+            echo '</en-CA>'
+            echo '```'
+          } > play-notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/*.aab --clobber
+            gh release edit "$TAG" --notes-file play-notes.md
           else
             gh release create "$TAG" dist/*.aab --draft --target "$GITHUB_SHA" \
               --title "Play bundle ${{ steps.names.outputs.version }}" \
-              --notes "App bundle for Google Play. This draft is only visible to people with write access to the repository."
+              --notes-file play-notes.md
           fi
 
       - name: Remove the signing key from the runner

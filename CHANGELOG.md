@@ -1,5 +1,12 @@
 # Changes
 
+## 0.0.7
+
+- Charts: once the website has charts, they appear in the Library with search and subjects, on Home and in Search. Open one to zoom in, save it or send it.
+- Charts that are pictures open in the reader like a PDF, and are sent as pictures.
+- Alerts include new charts.
+- The page number is hidden when there is only one page.
+
 ## 0.0.6
 
 - Made ready for Google Play: the Google Play version is updated by Google Play, so it has no link to the downloads on GitHub. The version from GitHub keeps it.

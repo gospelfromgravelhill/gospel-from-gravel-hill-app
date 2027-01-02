@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import ca.fromgravelhill.gospel.data.Book
+import ca.fromgravelhill.gospel.data.FileType
 import ca.fromgravelhill.gospel.data.ItemRef
 import ca.fromgravelhill.gospel.data.Offline
 import ca.fromgravelhill.gospel.data.SendFile
@@ -95,7 +97,7 @@ private sealed interface ReaderState {
     data class Failed(val message: String) : ReaderState
 }
 
-/** Reads a PDF inside the app, page by page. Pinch or double-tap to zoom. */
+/** Reads a PDF or a picture inside the app, page by page. Pinch or double-tap to zoom. */
 @Composable
 fun ReaderScreen(navigator: Navigator, kind: String, id: String, fileIndex: Int) {
     val catalog = rememberCatalog()
@@ -145,7 +147,7 @@ fun ReaderScreen(navigator: Navigator, kind: String, id: String, fileIndex: Int)
                             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     }
                 }) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send the PDF")
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send the file")
                 }
                 IconButton(onClick = { openInOtherApp(context, current.file, url) }) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open in another app")
@@ -196,13 +198,49 @@ fun ReaderScreen(navigator: Navigator, kind: String, id: String, fileIndex: Int)
     }
 }
 
+/** Something with pages to show: a PDF, or a picture as one page. */
+private interface PageSource {
+    val pageCount: Int
+    fun aspect(index: Int): Float
+    suspend fun render(index: Int, widthPx: Int): Bitmap?
+    suspend fun close()
+}
+
+/**
+ * A chart that is a picture, shown as a single page. It is read at about the size it will be shown,
+ * so a very large picture doesn't fill the phone's memory.
+ */
+private class PictureDoc private constructor(private val file: File, private val width: Int, private val height: Int) : PageSource {
+    override val pageCount = 1
+
+    override fun aspect(index: Int) = (width.toFloat() / height).coerceIn(0.2f, 20f)
+
+    override suspend fun render(index: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
+        var sample = 1
+        while (width / (sample * 2) >= widthPx || width.toLong() * height / (sample.toLong() * sample) > MAX_PIXELS) sample *= 2
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    override suspend fun close() = Unit
+
+    companion object {
+        private const val MAX_PIXELS = 12_000_000L
+
+        fun open(file: File): PictureDoc? {
+            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, size)
+            return if (size.outWidth > 0 && size.outHeight > 0) PictureDoc(file, size.outWidth, size.outHeight) else null
+        }
+    }
+}
+
 /** Opens one PDF with Android's built-in PDF renderer. All rendering goes through one lock. */
 private class PdfDoc private constructor(
     private val fd: ParcelFileDescriptor,
     private val renderer: PdfRenderer,
-) {
+) : PageSource {
     private val lock = Mutex()
-    val pageCount: Int = renderer.pageCount
+    override val pageCount: Int = renderer.pageCount
     private val aspects: FloatArray = FloatArray(pageCount) { i ->
         val page = renderer.openPage(i)
         try {
@@ -213,9 +251,9 @@ private class PdfDoc private constructor(
     }
     private var closed = false
 
-    fun aspect(index: Int) = aspects.getOrElse(index) { 0.7f }.coerceIn(0.2f, 3f)
+    override fun aspect(index: Int) = aspects.getOrElse(index) { 0.7f }.coerceIn(0.2f, 20f)
 
-    suspend fun render(index: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
+    override suspend fun render(index: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
         lock.withLock {
             if (closed) return@withLock null
             val page = renderer.openPage(index)
@@ -232,12 +270,13 @@ private class PdfDoc private constructor(
         }
     }
 
-    suspend fun close() = lock.withLock {
+    override suspend fun close() = lock.withLock {
         if (!closed) {
             closed = true
             runCatching { renderer.close() }
             runCatching { fd.close() }
         }
+        Unit
     }
 
     companion object {
@@ -256,8 +295,8 @@ private class PdfDoc private constructor(
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 private fun PdfPages(file: File, startPage: Int, onPage: suspend (Int) -> Unit, onBroken: () -> Unit) {
-    val pdf by produceState<PdfDoc?>(initialValue = null, file) {
-        value = withContext(Dispatchers.IO) { PdfDoc.open(file) }
+    val pdf by produceState<PageSource?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) { PdfDoc.open(file) ?: PictureDoc.open(file) }
         if (value == null) onBroken()
     }
     val doc = pdf
@@ -331,7 +370,7 @@ private fun PdfPages(file: File, startPage: Int, onPage: suspend (Int) -> Unit, 
         }
 
         val page = listState.firstVisibleItemIndex + 1
-        Surface(
+        if (doc.pageCount > 1) Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp),
@@ -349,7 +388,7 @@ private fun PdfPages(file: File, startPage: Int, onPage: suspend (Int) -> Unit, 
 }
 
 @Composable
-private fun PdfPage(doc: PdfDoc, index: Int, widthPx: Int) {
+private fun PdfPage(doc: PageSource, index: Int, widthPx: Int) {
     val bitmap by produceState<Bitmap?>(initialValue = null, doc, index, widthPx) {
         value = doc.render(index, widthPx)
     }
@@ -378,7 +417,7 @@ private fun openInOtherApp(context: Context, file: File, url: String) {
     try {
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/pdf")
+            .setDataAndType(uri, FileType.mime(url))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(Intent.createChooser(intent, "Open with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {

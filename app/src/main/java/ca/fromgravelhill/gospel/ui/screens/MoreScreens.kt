@@ -260,7 +260,7 @@ fun SettingsScreen(navigator: Navigator) {
             item {
                 ListItem(
                     headlineContent = { Text("New content alerts") },
-                    supportingContent = { Text("A notice when new tracts, articles, books or messages are added. Checks twice a day.") },
+                    supportingContent = { Text("A notice when new tracts, articles, books, charts or messages are added. Checks twice a day.") },
                     trailingContent = {
                         Switch(checked = alertsOn, onCheckedChange = { on -> switchAlerts(on) })
                     },

@@ -1,1 +1,2 @@
-First version for Google Play: gospel tracts, messages, articles and books to read, listen to, save and share.
+Ready for charts: when charts are added to our website, they appear in the Library with search and subjects. Open one to zoom in, save it or send it.
+Alerts can tell you about new charts too.

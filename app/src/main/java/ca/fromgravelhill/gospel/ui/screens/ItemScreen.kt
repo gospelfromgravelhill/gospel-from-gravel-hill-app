@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ca.fromgravelhill.gospel.data.Article
 import ca.fromgravelhill.gospel.data.Book
+import ca.fromgravelhill.gospel.data.Chart
 import ca.fromgravelhill.gospel.data.ItemRef
 import ca.fromgravelhill.gospel.data.Kind
 import ca.fromgravelhill.gospel.data.PlayQueueItem
@@ -62,18 +64,14 @@ import ca.fromgravelhill.gospel.ui.components.formatDate
 import ca.fromgravelhill.gospel.ui.components.openWeb
 import ca.fromgravelhill.gospel.ui.components.shareLink
 
-/** Details for a tract, article or book, with Read, Save and Share. */
+/** Details for a tract, article, book or chart, with Read, Save and Share. */
 @Composable
 fun ItemScreen(navigator: Navigator, kind: String, id: String) {
     val catalog = rememberCatalog()
     val context = LocalContext.current
     val doc = catalog.readable(kind, id) ?: return NotFound(navigator)
     val ref = ItemRef(kind, id)
-    val kindLabel = when (kind) {
-        Kind.TRACT -> "Tract"
-        Kind.ARTICLE -> "Article"
-        else -> "Book"
-    }
+    val kindLabel = Kind.label(kind)
 
     ScreenScaffold(
         title = kindLabel,
@@ -87,15 +85,31 @@ fun ItemScreen(navigator: Navigator, kind: String, id: String) {
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                Row(Modifier.padding(16.dp)) {
+                if (doc is Chart) {
+                    // A chart is wide, so it goes above its title in place of a small cover beside it.
                     CoverImage(
                         doc.cover,
                         doc.title,
                         Modifier
-                            .width(136.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .widthIn(max = 520.dp)
+                            .fillMaxWidth()
                             .clickable { navigator.open(Routes.reader(kind, id)) },
+                        wide = true,
                     )
-                    Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                }
+                Row(Modifier.padding(16.dp)) {
+                    if (doc !is Chart) {
+                        CoverImage(
+                            doc.cover,
+                            doc.title,
+                            Modifier
+                                .width(136.dp)
+                                .clickable { navigator.open(Routes.reader(kind, id)) },
+                        )
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
                         Text(doc.title, style = MaterialTheme.typography.headlineSmall)
                         if (doc.author.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
@@ -127,22 +141,28 @@ fun ItemScreen(navigator: Navigator, kind: String, id: String) {
                 item { TractSummary(doc, navigator) }
             }
 
+            if (doc is Chart && (doc.description.isNotBlank() || doc.scripture.isNotBlank() || doc.subject.isNotBlank())) {
+                item { ChartSummary(doc, navigator) }
+            }
+
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { navigator.open(Routes.reader(kind, id)) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (doc is Book && doc.pdfLabel.isNotBlank()) "Read ${doc.pdfLabel.removeSuffix(" (PDF)")}" else "Read")
+                        Text(
+                            when {
+                                doc is Chart -> "Open the chart"
+                                doc is Book && doc.pdfLabel.isNotBlank() -> "Read ${doc.pdfLabel.removeSuffix(" (PDF)")}"
+                                else -> "Read"
+                            },
+                        )
                     }
                     SendPdfButton(
                         title = doc.title,
                         pdfUrl = doc.pdf,
                         pageUrl = doc.url,
-                        label = when (kind) {
-                            Kind.TRACT -> "Send this tract"
-                            Kind.ARTICLE -> "Send this article"
-                            else -> "Send this book"
-                        },
+                        label = "Send this ${kindLabel.lowercase()}",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     SaveButton(ref, listOf(doc.pdf) + ((doc as? Book)?.files?.map { it.url } ?: emptyList()), Modifier.fillMaxWidth())
@@ -236,6 +256,32 @@ private fun TractSummary(tract: Tract, navigator: Navigator) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** What the chart is about, its Bible references, and its subject (tap it to see the others). */
+@Composable
+private fun ChartSummary(chart: Chart, navigator: Navigator) {
+    Column(
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (chart.description.isNotBlank()) {
+            Text(chart.description, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (chart.scripture.isNotBlank()) {
+            Text(chart.scripture, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        if (chart.subject.isNotBlank()) {
+            SuggestionChip(
+                onClick = {
+                    LibraryTab.selected.value = LibraryTab.CHARTS
+                    LibraryTab.subject.value = chart.subject
+                    navigator.freshTab(Routes.LIBRARY)
+                },
+                label = { Text(chart.subject) },
+            )
         }
     }
 }

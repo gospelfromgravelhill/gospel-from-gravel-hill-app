@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
 
 /**
- * Optional notices when new tracts, articles, books or messages are added to the website.
+ * Optional notices when new tracts, articles, books, charts or messages are added to the website.
  * Off until the person turns it on. Checks twice a day, only when there is an internet connection.
  */
 object NewContentAlerts {
@@ -55,7 +55,7 @@ object NewContentAlerts {
         _enabled.value = p.getBoolean(KEY_ON, false)
         _asked.value = p.getBoolean(KEY_ASKED, false)
         val channel = NotificationChannel(CHANNEL_ID, "New content", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "A notice when new tracts, articles, books or messages are added"
+            description = "A notice when new tracts, articles, books, charts or messages are added"
         }
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         if (_enabled.value) schedule(context)
@@ -102,6 +102,7 @@ object NewContentAlerts {
         catalog.tracts.forEach { add("t|" + it.id) }
         catalog.articles.forEach { add("a|" + it.id) }
         catalog.books.forEach { add("b|" + it.id) }
+        catalog.charts.forEach { add("c|" + it.id) }
         catalog.audioSessions.forEach { add("s|" + it.id) }
     }
 
@@ -116,6 +117,7 @@ object NewContentAlerts {
         val newTracts = catalog.tracts.filter { "t|${it.id}" !in known }
         val newArticles = catalog.articles.filter { "a|${it.id}" !in known }
         val newBooks = catalog.books.filter { "b|${it.id}" !in known }
+        val newCharts = catalog.charts.filter { "c|${it.id}" !in known }
         val newAudio = catalog.audioSessions.filter { "s|${it.id}" !in known }
         markSeen(context, catalog)
 
@@ -123,10 +125,11 @@ object NewContentAlerts {
             count(newTracts.size, "tract", "tracts"),
             count(newArticles.size, "article", "articles"),
             count(newBooks.size, "book", "books"),
+            count(newCharts.size, "chart", "charts"),
             count(newAudio.size, "audio series", "audio series"),
         )
         if (parts.isEmpty()) return
-        val titles = (newTracts.map { it.title } + newArticles.map { it.title } + newBooks.map { it.title } +
+        val titles = (newTracts.map { it.title } + newArticles.map { it.title } + newBooks.map { it.title } + newCharts.map { it.title } +
             newAudio.map { it.displayTitle }).take(3)
         val summary = joinWords(parts) + " added"
         post(context, summary, titles.joinToString(" · "))
