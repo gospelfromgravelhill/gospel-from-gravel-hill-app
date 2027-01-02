@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ca.fromgravelhill.gospel.data.Book
+import ca.fromgravelhill.gospel.data.FileType
 import ca.fromgravelhill.gospel.data.ItemRef
 import ca.fromgravelhill.gospel.ui.Navigator
 import ca.fromgravelhill.gospel.ui.components.openWeb
@@ -84,7 +85,7 @@ private sealed interface ReaderState {
     data class Failed(val message: String) : ReaderState
 }
 
-/** Reads a PDF inside the app, page by page. Pinch or double-tap to zoom. */
+/** Reads a PDF or a picture inside the app, page by page. Pinch or double-tap to zoom. */
 @Composable
 fun ReaderScreen(navigator: Navigator, kind: String, id: String, fileIndex: Int) {
     val catalog = rememberCatalog()
@@ -133,9 +134,9 @@ fun ReaderScreen(navigator: Navigator, kind: String, id: String, fileIndex: Int)
                             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     }
                 }) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send the PDF")
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send the file")
                 }
-                IconButton(onClick = { app.platform.openInOtherApp(current.file.toString(), "application/pdf", url) }) {
+                IconButton(onClick = { app.platform.openInOtherApp(current.file.toString(), FileType.mime(url), url) }) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open in another app")
                 }
             }
@@ -263,7 +264,7 @@ private fun PdfPages(file: Path, startPage: Int, onPage: suspend (Int) -> Unit, 
         }
 
         val page = listState.firstVisibleItemIndex + 1
-        Surface(
+        if (doc.pageCount > 1) Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp),

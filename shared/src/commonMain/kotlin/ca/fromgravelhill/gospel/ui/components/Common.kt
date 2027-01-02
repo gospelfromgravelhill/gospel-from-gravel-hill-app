@@ -46,7 +46,7 @@ import ca.fromgravelhill.gospel.ui.theme.Dusk
 import ca.fromgravelhill.gospel.ui.theme.Sunset
 import coil3.compose.SubcomposeAsyncImage
 
-/** A tract, article or book cover. Shows a tidy placeholder with the title while loading or offline. */
+/** A tract, article or book cover, or with [wide] the whole of a chart. Shows a tidy placeholder with the title while loading or offline. */
 @Composable
 fun CoverImage(
     url: String?,
@@ -54,13 +54,14 @@ fun CoverImage(
     modifier: Modifier = Modifier,
     corner: Dp = 10.dp,
     icon: ImageVector = Icons.AutoMirrored.Filled.MenuBook,
+    wide: Boolean = false,
 ) {
     val shape = RoundedCornerShape(corner)
     Box(
         modifier
-            .aspectRatio(300f / 465f)
+            .aspectRatio(if (wide) 4f / 3f else 300f / 465f)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(if (wide) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         if (url.isNullOrBlank()) {
             CoverPlaceholder(title, icon)
@@ -68,7 +69,7 @@ fun CoverImage(
             SubcomposeAsyncImage(
                 model = url,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (wide) ContentScale.Fit else ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
                 loading = { CoverPlaceholder(title, icon) },
                 error = { CoverPlaceholder(title, icon) },

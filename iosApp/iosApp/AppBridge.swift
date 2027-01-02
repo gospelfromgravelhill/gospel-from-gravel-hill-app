@@ -95,7 +95,7 @@ final class AppBridge: NSObject, IosBridge {
     func openInOtherApp(path: String) -> Bool {
         guard let host = host else { return false }
         let controller = UIDocumentInteractionController(url: URL(fileURLWithPath: path))
-        controller.uti = "com.adobe.pdf"
+        if path.lowercased().hasSuffix(".pdf") { controller.uti = "com.adobe.pdf" }
         documentController = controller
         let view: UIView = host.topMost.view
         let rect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
@@ -169,13 +169,21 @@ final class AppBridge: NSObject, IosBridge {
     // MARK: PDF pages
 
     func pdfOpen(path: String) -> Int32 {
-        guard let document = PDFDocument(url: URL(fileURLWithPath: path)), !document.isLocked else { return -1 }
+        guard let document = PDFDocument(url: URL(fileURLWithPath: path)) ?? pictureDocument(path), !document.isLocked else { return -1 }
         pdfLock.lock()
         defer { pdfLock.unlock() }
         let handle = nextPdf
         nextPdf += 1
         pdfs[handle] = document
         return handle
+    }
+
+    /// A chart can be a picture. It is shown as a PDF with one page.
+    private func pictureDocument(_ path: String) -> PDFDocument? {
+        guard let picture = UIImage(contentsOfFile: path), let page = PDFPage(image: picture) else { return nil }
+        let document = PDFDocument()
+        document.insert(page, at: 0)
+        return document
     }
 
     private func document(_ handle: Int32) -> PDFDocument? {

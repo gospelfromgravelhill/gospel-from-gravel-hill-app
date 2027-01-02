@@ -62,17 +62,22 @@ import ca.fromgravelhill.gospel.ui.components.CoverImage
 import ca.fromgravelhill.gospel.ui.components.EmptyMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Which Library tab and tract topic are showing, so other screens can open a chosen one. */
+/** Which Library tab, tract topic and chart subject are showing, so other screens can open a chosen one. */
 object LibraryTab {
     val selected = MutableStateFlow(0)
     val topic = MutableStateFlow<String?>(null)
+    val subject = MutableStateFlow<String?>(null)
+
+    /** The Charts tab. It shows once the website has charts. */
+    const val CHARTS = 3
 }
 
 @Composable
 fun LibraryScreen(navigator: Navigator) {
     val catalog = rememberCatalog()
-    val tab by LibraryTab.selected.collectAsStateWithLifecycle()
-    val titles = listOf("Tracts", "Articles", "Books")
+    val selected by LibraryTab.selected.collectAsStateWithLifecycle()
+    val titles = listOfNotNull("Tracts", "Articles", "Books", "Charts".takeIf { catalog.charts.isNotEmpty() })
+    val tab = selected.coerceIn(0, titles.lastIndex)
 
     ScreenScaffold(
         title = "Library",
@@ -89,6 +94,7 @@ fun LibraryScreen(navigator: Navigator) {
             when (tab) {
                 0 -> TractsTab(catalog, navigator)
                 1 -> ArticlesTab(catalog, navigator)
+                LibraryTab.CHARTS -> ChartsTab(catalog, navigator)
                 else -> BooksTab(catalog, navigator)
             }
         }
@@ -250,13 +256,72 @@ private fun BooksTab(catalog: Catalog, navigator: Navigator) {
 }
 
 @Composable
+private fun ChartsTab(catalog: Catalog, navigator: Navigator) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val subject by LibraryTab.subject.collectAsStateWithLifecycle()
+    var newest by rememberSaveable { mutableStateOf(false) }
+
+    val subjects = remember(catalog) { catalog.charts.map { it.subject }.filter { it.isNotBlank() }.distinct().sorted() }
+    val shown = remember(catalog, query, subject, newest) {
+        val words = query.trim().lowercase().split(" ").filter { it.isNotBlank() }
+        catalog.charts
+            .filter { c -> subject.let { it == null || c.subject == it } }
+            .filter { c -> words.isEmpty() || c.searchText.let { text -> words.all { text.contains(it) } } }
+            .let { list -> if (newest) list.sortedByDescending { it.sort } else list.sortedBy { inOrder(it.title) } }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                SearchField(query, "Title, subject or Bible book") { query = it }
+                Row(
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (subjects.isNotEmpty()) {
+                        ChoiceChip("Subject", subject, subjects, "All subjects") { LibraryTab.subject.value = it }
+                    }
+                    FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text("Newest first") })
+                }
+                Text(
+                    if (shown.size == 1) "1 chart" else "${shown.size} charts",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (shown.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyMessage("No charts match", "Try fewer words, or clear the filters.")
+            }
+        }
+        items(shown, key = { it.id }) { chart ->
+            CoverTile(chart, subtitle = chart.subject) { navigator.open(Routes.item(Kind.CHART, chart.id)) }
+        }
+    }
+}
+
+/** Puts "Kings 2" before "Kings 10". */
+private fun inOrder(title: String): String =
+    title.lowercase().replace(Regex("\\d+")) { it.value.padStart(6, '0') }
+
+@Composable
 fun CoverTile(item: Readable, subtitle: String, onClick: () -> Unit) {
     Column(
         Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
     ) {
-        CoverImage(item.cover, item.title, Modifier.fillMaxWidth())
+        CoverImage(item.cover, item.title, Modifier.fillMaxWidth(), wide = item.kind == Kind.CHART)
         Spacer(Modifier.height(6.dp))
         Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotBlank()) {

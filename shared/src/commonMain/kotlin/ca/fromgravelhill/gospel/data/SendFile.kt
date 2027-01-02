@@ -8,7 +8,7 @@ import okio.FileSystem
 import okio.SYSTEM
 
 /**
- * Sends the PDF itself (not just a link) to another app, such as WhatsApp, Messages or email,
+ * Sends the PDF or picture itself (not just a link) to another app, such as WhatsApp, Messages or email,
  * so a tract can be handed on to someone who may not open a website.
  */
 object SendFile {
@@ -21,11 +21,11 @@ object SendFile {
             val source = offline.localCopy(pdfUrl) ?: offline.cachedFile(pdfUrl).also { offline.download(pdfUrl, it) }
             val dir = offline.shareDir
             fs.list(dir).forEach { fs.delete(it, mustExist = false) }
-            val target = dir / (safeName(title) + ".pdf")
+            val target = dir / (safeName(title) + "." + FileType.ending(pdfUrl))
             fs.copy(source, target)
             target
         }
-        app.platform.shareFile(copy.toString(), "application/pdf", title, "$title\n$pageUrl")
+        app.platform.shareFile(copy.toString(), FileType.mime(pdfUrl), title, "$title\n$pageUrl")
     }
 
     fun safeName(title: String): String =

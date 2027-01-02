@@ -16,6 +16,7 @@ data class Catalog(
     val tracts: List<Tract> = emptyList(),
     val articles: List<Article> = emptyList(),
     val books: List<Book> = emptyList(),
+    val charts: List<Chart> = emptyList(),
     val audioGroups: List<AudioGroup> = emptyList(),
     val audioSessions: List<AudioSession> = emptyList(),
     val recent: List<RecentRef> = emptyList(),
@@ -26,6 +27,8 @@ data class Catalog(
     private val articleById by lazy { articles.associateBy { it.id } }
 
     private val bookById by lazy { books.associateBy { it.id } }
+
+    private val chartById by lazy { charts.associateBy { it.id } }
 
     private val sessionById by lazy { audioSessions.associateBy { it.id } }
 
@@ -40,6 +43,7 @@ data class Catalog(
     fun tract(id: String) = tractById[id]
     fun article(id: String) = articleById[id]
     fun book(id: String) = bookById[id]
+    fun chart(id: String) = chartById[id]
     fun session(id: String) = sessionById[id]
     fun group(id: String) = groupById[id]
 
@@ -47,6 +51,7 @@ data class Catalog(
         Kind.TRACT -> tract(id)
         Kind.ARTICLE -> article(id)
         Kind.BOOK -> book(id)
+        Kind.CHART -> chart(id)
         else -> null
     }
 
@@ -60,7 +65,16 @@ object Kind {
     const val TRACT = "tract"
     const val ARTICLE = "article"
     const val BOOK = "book"
+    const val CHART = "chart"
     const val AUDIO = "audio"
+
+    /** The name shown for something to read. */
+    fun label(kind: String): String = when (kind) {
+        TRACT -> "Tract"
+        ARTICLE -> "Article"
+        CHART -> "Chart"
+        else -> "Book"
+    }
 }
 
 @Serializable
@@ -72,7 +86,7 @@ data class SiteInfo(
     val contact: String = "https://gospel.fromgravelhill.ca/contact/",
 )
 
-/** Anything with a PDF that the reader can open: tracts, articles and books. */
+/** Anything the reader can open: tracts, articles, books and charts. [pdf] is a PDF, or for some charts a picture. */
 interface Readable {
     val id: String
     val title: String
@@ -140,6 +154,38 @@ data class Book(
     val tracks: List<Track> = emptyList(),
 ) : Readable {
     override val kind: String get() = Kind.BOOK
+}
+
+@Serializable
+data class Chart(
+    override val id: String,
+    override val title: String,
+    override val author: String = "",
+    override val date: String = "",
+    override val sort: String = "",
+    override val url: String = "",
+    @SerialName("file") override val pdf: String,
+    override val cover: String? = null,
+    val subject: String = "",
+    val scripture: String = "",
+    val description: String = "",
+) : Readable {
+    override val kind: String get() = Kind.CHART
+
+    /** Everything a search looks through, in small letters. */
+    val searchText: String
+        get() = "$title $author $subject $scripture $description".lowercase()
+}
+
+/** What kind of file an address leads to, for sending it or opening it in another app. */
+object FileType {
+    private val pictures = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "webp" to "image/webp", "gif" to "image/gif")
+
+    /** The ending of the file name in small letters. A PDF unless it is one of the picture types. */
+    fun ending(url: String): String =
+        url.substringBefore('?').substringAfterLast('.', "").lowercase().takeIf { it in pictures } ?: "pdf"
+
+    fun mime(url: String): String = pictures[ending(url)] ?: "application/pdf"
 }
 
 @Serializable

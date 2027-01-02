@@ -140,7 +140,7 @@ class AndroidPlatform(private val context: Context) : Platform {
         }
     }
 
-    override fun openPdf(path: String): PdfDocument? = AndroidPdfDocument.open(File(path))
+    override fun openPdf(path: String): PdfDocument? = File(path).let { AndroidPdfDocument.open(it) ?: AndroidPicture.open(it) }
 
     override fun createDownloadScheduler(app: AppServices): DownloadScheduler = WorkManagerDownloads(context)
 
@@ -202,7 +202,7 @@ class AndroidPlatform(private val context: Context) : Platform {
 
     private fun ensureChannel() {
         val channel = NotificationChannel(CHANNEL_ID, "New content", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "A notice when new tracts, articles, books or messages are added"
+            description = "A notice when new tracts, articles, books, charts or messages are added"
         }
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }

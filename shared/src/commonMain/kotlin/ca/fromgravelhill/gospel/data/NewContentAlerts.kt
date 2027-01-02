@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Optional notices when new tracts, articles, books or messages are added to the website.
+ * Optional notices when new tracts, articles, books, charts or messages are added to the website.
  * Off until the person turns it on. Android checks twice a day with WorkManager; iPhone checks
  * when the system gives the app background time, and every time the app opens.
  */
@@ -80,6 +80,7 @@ class NewContentAlerts(private val app: AppServices) {
             catalog.tracts.forEach { add("t|" + it.id) }
             catalog.articles.forEach { add("a|" + it.id) }
             catalog.books.forEach { add("b|" + it.id) }
+            catalog.charts.forEach { add("c|" + it.id) }
             catalog.audioSessions.forEach { add("s|" + it.id) }
         }
 
@@ -88,15 +89,17 @@ class NewContentAlerts(private val app: AppServices) {
             val newTracts = catalog.tracts.filter { "t|${it.id}" !in known }
             val newArticles = catalog.articles.filter { "a|${it.id}" !in known }
             val newBooks = catalog.books.filter { "b|${it.id}" !in known }
+            val newCharts = catalog.charts.filter { "c|${it.id}" !in known }
             val newAudio = catalog.audioSessions.filter { "s|${it.id}" !in known }
             val parts = listOfNotNull(
                 count(newTracts.size, "tract", "tracts"),
                 count(newArticles.size, "article", "articles"),
                 count(newBooks.size, "book", "books"),
+                count(newCharts.size, "chart", "charts"),
                 count(newAudio.size, "audio series", "audio series"),
             )
             if (parts.isEmpty()) return null
-            val titles = (newTracts.map { it.title } + newArticles.map { it.title } + newBooks.map { it.title } +
+            val titles = (newTracts.map { it.title } + newArticles.map { it.title } + newBooks.map { it.title } + newCharts.map { it.title } +
                 newAudio.map { it.displayTitle }).take(3)
             return (joinWords(parts) + " added") to titles.joinToString(" · ")
         }

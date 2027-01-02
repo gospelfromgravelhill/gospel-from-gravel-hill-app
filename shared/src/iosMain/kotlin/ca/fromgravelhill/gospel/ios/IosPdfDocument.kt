@@ -25,7 +25,7 @@ class IosPdfDocument private constructor(
     override val pageCount: Int = bridge.pdfPageCount(handle)
     private val aspects = FloatArray(pageCount) { bridge.pdfPageAspect(handle, it) }
 
-    override fun aspect(index: Int): Float = aspects.getOrElse(index) { 0.7f }.coerceIn(0.2f, 3f)
+    override fun aspect(index: Int): Float = aspects.getOrElse(index) { 0.7f }.coerceIn(0.2f, 20f)
 
     override suspend fun render(index: Int, widthPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
         lock.withLock {

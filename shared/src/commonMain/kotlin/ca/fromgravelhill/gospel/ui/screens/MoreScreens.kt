@@ -253,9 +253,9 @@ fun SettingsScreen(navigator: Navigator) {
                     supportingContent = {
                         Text(
                             if (app.platform.isAndroid) {
-                                "A notice when new tracts, articles, books or messages are added. Checks twice a day."
+                                "A notice when new tracts, articles, books, charts or messages are added. Checks twice a day."
                             } else {
-                                "A notice when new tracts, articles, books or messages are added. Checks when your iPhone allows it and each time you open the app."
+                                "A notice when new tracts, articles, books, charts or messages are added. Checks when your iPhone allows it and each time you open the app."
                             },
                         )
                     },

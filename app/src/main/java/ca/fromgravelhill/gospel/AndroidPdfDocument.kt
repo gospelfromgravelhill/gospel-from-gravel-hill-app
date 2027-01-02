@@ -1,6 +1,7 @@
 package ca.fromgravelhill.gospel
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -30,7 +31,7 @@ class AndroidPdfDocument private constructor(
     }
     private var closed = false
 
-    override fun aspect(index: Int) = aspects.getOrElse(index) { 0.7f }.coerceIn(0.2f, 3f)
+    override fun aspect(index: Int) = aspects.getOrElse(index) { 0.7f }.coerceIn(0.2f, 20f)
 
     override suspend fun render(index: Int, widthPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -68,5 +69,33 @@ class AndroidPdfDocument private constructor(
                 throw e
             }
         }.getOrNull()
+    }
+}
+
+/**
+ * A chart that is a picture, shown as a single page. It is read at about the size it will be shown,
+ * so a very large picture doesn't fill the phone's memory.
+ */
+class AndroidPicture private constructor(private val file: File, private val width: Int, private val height: Int) : PdfDocument {
+    override val pageCount = 1
+
+    override fun aspect(index: Int) = (width.toFloat() / height).coerceIn(0.2f, 20f)
+
+    override suspend fun render(index: Int, widthPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+        var sample = 1
+        while (width / (sample * 2) >= widthPx || width.toLong() * height / (sample.toLong() * sample) > MAX_PIXELS) sample *= 2
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    }
+
+    override suspend fun close() = Unit
+
+    companion object {
+        private const val MAX_PIXELS = 12_000_000L
+
+        fun open(file: File): AndroidPicture? {
+            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, size)
+            return if (size.outWidth > 0 && size.outHeight > 0) AndroidPicture(file, size.outWidth, size.outHeight) else null
+        }
     }
 }

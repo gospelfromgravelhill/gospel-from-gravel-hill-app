@@ -55,6 +55,7 @@ interface Platform {
     /** A short message at the bottom of the screen. */
     fun showMessage(text: String)
 
+    /** Opens a PDF, or a picture as a single page. */
     fun openPdf(path: String): PdfDocument?
 
     /** Downloads that keep going in the background where the phone allows it. */

@@ -93,15 +93,13 @@ private fun SavedRow(catalog: Catalog, ref: ItemRef, showSaved: Boolean, onClick
     val readable = catalog.readable(ref.kind, ref.id)
     val session = if (ref.kind == Kind.AUDIO) catalog.session(ref.id) else null
     val label = when (ref.kind) {
-        Kind.TRACT -> "Tract"
-        Kind.ARTICLE -> "Article"
-        Kind.BOOK -> "Book"
+        Kind.TRACT, Kind.ARTICLE, Kind.BOOK, Kind.CHART -> Kind.label(ref.kind)
         else -> "Audio · ${session?.tracks?.size ?: 0} recordings"
     }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = {
-            if (readable != null) CoverImage(readable.cover, readable.title, Modifier.width(44.dp), corner = 6.dp)
+            if (readable != null) CoverImage(readable.cover, readable.title, Modifier.width(44.dp), corner = 6.dp, wide = ref.kind == Kind.CHART)
             else AudioTile(Modifier.size(48.dp))
         },
         headlineContent = { Text(readable?.title ?: session?.displayTitle ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },

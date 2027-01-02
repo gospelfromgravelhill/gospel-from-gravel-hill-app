@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -164,7 +165,7 @@ fun HomeScreen(navigator: Navigator) {
                 item {
                     NoticeStrip(
                         icon = Icons.Filled.NotificationsActive,
-                        text = "Get a notice when new tracts, articles, books or messages are added?",
+                        text = "Get a notice when new tracts, articles, books, charts or messages are added?",
                         onClose = { app.alerts.dismissQuestion() },
                         action = "Turn on",
                         onAction = { switchAlerts(true) },
@@ -348,6 +349,9 @@ private fun Header(catalog: Catalog, onSearch: () -> Unit, onLibrary: (Int) -> U
                 SectionPill(Icons.Filled.Description, "Tracts", catalog.tracts.size.toString()) { onLibrary(0) }
                 SectionPill(Icons.AutoMirrored.Filled.Article, "Articles", catalog.articles.size.toString()) { onLibrary(1) }
                 SectionPill(Icons.AutoMirrored.Filled.MenuBook, "Books", catalog.books.size.toString()) { onLibrary(2) }
+                if (catalog.charts.isNotEmpty()) {
+                    SectionPill(Icons.Filled.Map, "Charts", catalog.charts.size.toString()) { onLibrary(LibraryTab.CHARTS) }
+                }
                 SectionPill(Icons.Filled.Headphones, "Audio", catalog.audioSessions.sumOf { it.tracks.size }.toString()) { onAudio() }
             }
         }
@@ -411,7 +415,7 @@ private fun ContinueChip(catalog: Catalog, ref: ItemRef, navigator: Navigator) {
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (readable != null) {
-                CoverImage(readable.cover, readable.title, Modifier.width(34.dp), corner = 4.dp)
+                CoverImage(readable.cover, readable.title, Modifier.width(34.dp), corner = 4.dp, wide = ref.kind == Kind.CHART)
             } else {
                 AudioTile(Modifier.size(40.dp))
             }

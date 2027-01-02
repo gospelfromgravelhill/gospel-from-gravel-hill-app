@@ -1,5 +1,12 @@
 # Changes
 
+## iPhone 0.0.7
+
+- Charts: once the website has charts, they appear in the Library with search and subjects, on Home and in Search. Open one to zoom in, save it or send it.
+- Charts that are pictures open in the reader like a PDF, and are sent as pictures.
+- Alerts include new charts.
+- The page number is hidden when there is only one page.
+
 ## iPhone 0.0.6
 
 - New app icon: the cross on the hill of Calvary before the setting sun. The opening screen and lock screen picture match it.
